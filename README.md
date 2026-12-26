@@ -98,7 +98,18 @@ A theme loads after the default styles.
 - Classes: `.topbar`, `.brand`, `.nav`, `.main`, `.sidebar`, `.toolbar`, `.panel`,
   `.grid`, `.card`, `.cover`, `.card-title`, `.card-meta`, `.tag`, `.notice`,
   `.game-head`, `.picker`, `.option`, `.selected`, `.chip`, `.rows`.
+- Buttons: `button`, `.button`, `.primary` (the main action), `.danger`.
+- More classes: `.listbar` (the bar above the games, which needs a background
+  because games scroll under it), `.cover-tags`, `.card-info`, `.tags`, `.badge`,
+  `.tag-new`, `.notice-new`, `.notice-warn`, `.notice-error`, `.texts`,
+  `.set-row` (a set or device).
+- The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
+  `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.
 - `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.
+
+For a backdrop, style `body::before` as a fixed layer with `z-index: -1`. The
+built-in styles in [`internal/web/themes`](internal/web/themes) are examples you
+can copy.
 
 ## Development
 
