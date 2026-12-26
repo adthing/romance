@@ -29,7 +29,9 @@
 </body>
 </html>{{end}}
 
-{{define "cover"}}<span class="cover">{{with .Pick "boxart"}}<img src="/games/{{$.ID}}/image/{{.ID}}" alt="" loading="lazy">{{else}}<span class="cover-empty">{{$.Base}}</span>{{end}}</span>{{end}}
+{{define "cover"}}<span class="cover">{{with .Pick "boxart"}}<img src="/games/{{$.ID}}/image/{{.ID}}" alt="" loading="lazy">{{else}}<span class="cover-empty">{{short $.System}}</span>{{end}}</span>{{end}}
+
+{{define "title"}}{{name .}}{{with tags .}} <span class="tags">{{.}}</span>{{end}}{{end}}
 
 {{define "pager"}}{{if gt .Pages 1}}<nav class="pager" aria-label="Pages">
 {{if gt .Page 1}}<a class="button" href="{{.Prev}}">Previous</a>{{end}}

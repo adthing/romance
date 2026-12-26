@@ -237,6 +237,23 @@ func TestBySystem(t *testing.T) {
 	}
 }
 
+func TestTitlesAndScanMessages(t *testing.T) {
+	for _, c := range [][3]string{
+		{"Donkey Kong (World) (Rev 1) [!]", "Donkey Kong", "(World) (Rev 1) [!]"}, {"Tetris", "Tetris", ""},
+		{"Game (A) & Watch", "Game (A) & Watch", ""}, {"(USA)", "(USA)", ""},
+	} {
+		if n, g := gameName(c[0]), gameTags(c[0]); n != c[1] || g != c[2] {
+			t.Errorf("%q: %q, %q", c[0], n, g)
+		}
+	}
+	if m := scanMessage(library.Report{Total: 21}); m != "21 games: no changes." {
+		t.Error(m)
+	}
+	if m := scanMessage(library.Report{Total: 3, Added: 2, Missing: 1, Art: 1}); m != "3 games: 2 new. 1 game is missing. Artwork imported for 1 game." {
+		t.Error(m)
+	}
+}
+
 func TestKeys(t *testing.T) {
 	s, h := newServer(t)
 	igdb, _ := s.Scrape.Scraper("igdb")

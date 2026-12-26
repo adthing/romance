@@ -131,6 +131,30 @@ func (s *Server) games(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// scanMessage sums up a scan, leaving out whatever didn't happen.
+func scanMessage(rep library.Report) string {
+	var l []string
+	for _, x := range []struct {
+		n    int
+		what string
+	}{{rep.Added, "new"}, {rep.Changed, "changed"}, {rep.Renamed, "renamed"}} {
+		if x.n > 0 {
+			l = append(l, fmt.Sprintf("%d %s", x.n, x.what))
+		}
+	}
+	if len(l) == 0 {
+		l = append(l, "no changes")
+	}
+	msg := plural(rep.Total, "game", "games") + ": " + strings.Join(l, ", ") + "."
+	if rep.Missing > 0 { // includes games missing since earlier scans
+		msg += " " + plural(rep.Missing, "game is", "games are") + " missing."
+	}
+	if rep.Art > 0 {
+		msg += " Artwork imported for " + plural(rep.Art, "game", "games") + "."
+	}
+	return msg
+}
+
 // StartScan begins a library scan in the background.
 func (s *Server) StartScan() error {
 	_, err := s.Jobs.Start("scan", "Scan library", func(ctx context.Context, h jobs.Handle) error {
@@ -144,8 +168,7 @@ func (s *Server) StartScan() error {
 		for _, p := range rep.Problems {
 			h.Problem("%s", p)
 		}
-		h.Message(fmt.Sprintf("%d games: %d new, %d changed, %d renamed, %d missing; artwork imported for %d",
-			rep.Total, rep.Added, rep.Changed, rep.Renamed, rep.Missing, rep.Art))
+		h.Message(scanMessage(rep))
 		return nil
 	})
 	return err
@@ -503,7 +526,7 @@ func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
 	if failed(r) {
 		c.Name, c.Systems = r.FormValue("name"), r.Form["system"]
 	}
-	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "C": c})
+	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "C": c, "Failed": failed(r)})
 }
 
 func fillSet(r *http.Request) func(*store.Set) error {
@@ -601,7 +624,7 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row{d, p, export.Check(s.Cfg, d), len(s.St.GamesIn(d.Sets))})
 	}
 	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": export.Presets(), "Sets": s.St.Sets(),
-		"Form": typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}), "ArtKinds": store.ArtKinds})
+		"Form": typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}), "Failed": failed(r), "ArtKinds": store.ArtKinds})
 }
 
 // again returns to a form after an error, with what was typed in its address.
