@@ -107,6 +107,9 @@ card blocks. Follow these rules when you add or change a page.
 - Tests use temporary folders and fake HTTP servers, never the network or a real
   library. Export tests compare the whole card tree.
 - Forms are plain POST and redirect; pages must work without JavaScript.
+- When you change the UI or the built-in CSS (`app.css` or a theme), update the
+  docs in the same commit: theme authors rely on the README's Themes section for
+  variables and class names.
 - Class names and CSS variables listed in the README are used by people's themes.
   Don't rename them casually.
 - Interface text is plain and short, and says what to do next.
