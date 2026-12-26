@@ -11,6 +11,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
+	"os"
 	"path/filepath"
 
 	"golang.org/x/image/draw"
@@ -42,6 +43,21 @@ func Check(b []byte) (string, error) {
 		format = "jpg"
 	}
 	return "." + format, nil
+}
+
+// Measure returns the pixel size and byte size of an image file.
+func Measure(path string) (width, height int, bytes int64, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	c, _, err := image.DecodeConfig(f)
+	return c.Width, c.Height, fi.Size(), err
 }
 
 // ContentID identifies an image by its bytes.
