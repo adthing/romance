@@ -14,7 +14,7 @@
 <header class="topbar">
   <a class="brand" href="/">romance</a>
   <nav class="nav">
-    <a href="/" {{if or (eq .Nav "games") (eq .Nav "game")}}aria-current="page"{{end}}>Games</a>
+    <a href="/" {{if or (eq .Nav "games") (eq .Nav "game") (eq .Nav "covers")}}aria-current="page"{{end}}>Games</a>
     <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
     <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview")}}aria-current="page"{{end}}>Devices</a>
     <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>

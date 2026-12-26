@@ -68,7 +68,7 @@ func TestPages(t *testing.T) {
 	dev := strings.Split(w.Header().Get("Location"), "?")[0]
 	do(h, "POST", dev+"/setup", nil)
 	g := s.St.Games()[0]
-	for _, p := range []string{"/", "/?q=a&show=warnings", "/?page=99", "/games/" + g.ID, "/sets", col, "/devices", dev, dev + "/preview", "/activity", "/activity/list", "/settings"} {
+	for _, p := range []string{"/", "/?q=a&show=warnings", "/?page=99", "/games/" + g.ID, "/covers", "/covers?system=gb&region=zz&page=9", "/sets", col, "/devices", dev, dev + "/preview", "/activity", "/activity/list", "/settings"} {
 		w := do(h, "GET", p, nil)
 		b := w.Body.String()
 		if w.Code != 200 || p != "/activity/list" && !strings.Contains(b, "</html>") {
@@ -93,6 +93,58 @@ func TestPages(t *testing.T) {
 		if c.Name == "Bs" && len(c.Games) != 1 {
 			t.Errorf("%+v", c)
 		}
+	}
+}
+
+func TestCompareCovers(t *testing.T) {
+	s, h := newServer(t)
+	g := s.St.Games()[0]
+	art := func(id, region string) store.Candidate {
+		return store.Candidate{ID: id, Kind: store.BoxArt, Source: "upload", Title: "cover-" + id, Region: region, File: id + ".png"}
+	}
+	os.MkdirAll(s.St.ArtDir(), 0o755)
+	for _, id := range []string{"mine", "us", "jp", "igdb"} {
+		os.WriteFile(s.St.ArtDir()+"/"+id+".png", []byte("x"), 0o644)
+	}
+	s.St.UpdateGame(g.ID, func(g *store.Game) error {
+		for _, c := range []store.Candidate{art("mine", ""), art("us", "us, eu"), art("jp", "jp"), art("igdb", "Japan")} {
+			g.AddCandidate(c)
+		}
+		g.Select(store.BoxArt, "mine")
+		return nil
+	})
+	check := func(used string) {
+		t.Helper()
+		b := do(h, "GET", "/covers?system=gb&region=jp", nil).Body.String()
+		a, j, i := strings.Index(b, `alt="cover-mine"`), strings.Index(b, `alt="cover-jp"`), strings.Index(b, `alt="cover-igdb"`)
+		if a < 0 || j < a || i < j || strings.Contains(b, "cover-us") || !strings.Contains(b, "2 other games have") {
+			t.Errorf("wrong covers:\n%s", b)
+		}
+		if strings.Count(b, "In use") != 1 || strings.Contains(b, `name="candidate" value="`+used+`"`) {
+			t.Errorf("%s should be in use", used)
+		}
+	}
+	check("mine")
+	all := do(h, "GET", "/covers?system=gb&region=all", nil).Body.String()
+	for _, id := range []string{"mine", "us", "jp", "igdb"} {
+		if strings.Count(all, `alt="cover-`+id+`"`) != 1 {
+			t.Errorf("all covers should show %s once", id)
+		}
+	}
+	if !strings.Contains(all, `value="all" selected`) || strings.Count(all, "In use") != 1 || !strings.Contains(all, "2 other games have nothing") {
+		t.Errorf("all covers:\n%s", all)
+	}
+	to := "/covers?system=gb&region=jp#g-" + g.ID
+	for _, id := range []string{"jp", "igdb", "mine"} {
+		w := do(h, "POST", "/games/"+g.ID+"/select", url.Values{"kind": {store.BoxArt}, "candidate": {id}, "back": {to}})
+		if l := w.Header().Get("Location"); !strings.HasPrefix(l, "/covers?") || !strings.HasSuffix(l, "#g-"+g.ID) {
+			t.Error(l)
+		}
+		check(id)
+	}
+	w := do(h, "POST", "/games/"+g.ID+"/select", url.Values{"kind": {store.BoxArt}, "candidate": {"gone"}, "back": {to}})
+	if l := w.Header().Get("Location"); !strings.Contains(l, "error=") || strings.Contains(l, "#") {
+		t.Error("the error would be scrolled out of view:", l)
 	}
 }
 

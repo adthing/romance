@@ -265,6 +265,97 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type coverRow struct {
+	Game   *store.Game
+	Used   string // ID of the cover in use, if any
+	Covers []store.Candidate
+}
+
+// allRegions compares every cover, including those with no known region.
+const allRegions = "all"
+
+// compareCovers lists a game's covers from a region, after the one they would
+// replace. Once a cover from the region is in use, that is the last other one
+// used, so rows keep their order and switching back is one click. It reports
+// false if there is nothing to compare.
+func compareCovers(g *store.Game, region string) (coverRow, bool) {
+	row := coverRow{Game: g}
+	inRegion := func(c *store.Candidate) bool {
+		return region == allRegions || slices.Contains(scrape.RegionCodes(c.Region), region)
+	}
+	var found []store.Candidate
+	for i := range g.Candidates {
+		if c := &g.Candidates[i]; c.Kind == store.BoxArt && inRegion(c) {
+			found = append(found, *c)
+		}
+	}
+	other := g.Pick(store.BoxArt)
+	if len(found) == 0 || region == allRegions && len(found) == 1 && other != nil {
+		return row, false
+	}
+	if other != nil {
+		row.Used = other.ID
+	}
+	for i := len(g.History) - 1; i >= 0 && (other == nil || inRegion(other)); i-- {
+		if h := g.History[i]; h.Kind == store.BoxArt {
+			other = g.Candidate(h.Candidate)
+		}
+	}
+	if other != nil && !inRegion(other) {
+		row.Covers = append(row.Covers, *other)
+	}
+	row.Covers = append(row.Covers, found...)
+	return row, true
+}
+
+// covers shows the covers in use next to those from one region.
+func (s *Server) covers(w http.ResponseWriter, r *http.Request) {
+	system, region := r.FormValue("system"), r.FormValue("region")
+	gs := s.match(filter{System: system})
+	has := map[string]bool{}
+	for _, g := range gs {
+		for _, c := range g.Candidates {
+			if c.Kind == store.BoxArt {
+				for _, code := range scrape.RegionCodes(c.Region) {
+					has[code] = true
+				}
+			}
+		}
+	}
+	if region != allRegions && !slices.ContainsFunc(scrape.AllRegions, func(x scrape.Region) bool { return x.Code == region }) {
+		region = scrape.AllRegions[0].Code
+	}
+	// Keep the chosen region listed even when nothing was found for it.
+	regions := []scrape.Region{{Code: allRegions, Name: "All"}}
+	name := ""
+	for _, x := range scrape.AllRegions {
+		if x.Code == region {
+			name = x.Name
+		}
+		if has[x.Code] || x.Code == region {
+			regions = append(regions, x)
+		}
+	}
+	var rows []coverRow
+	for _, g := range gs {
+		if row, ok := compareCovers(g, region); ok {
+			rows = append(rows, row)
+		}
+	}
+	pages := max(1, (len(rows)+pageSize-1)/pageSize)
+	n, _ := strconv.Atoi(r.FormValue("page"))
+	n = min(max(n, 1), pages)
+	link := func(page int) string {
+		return "/covers?" + url.Values{"system": {system}, "region": {region}, "page": {strconv.Itoa(page)}}.Encode()
+	}
+	counts, _ := s.systemCounts()
+	s.render(w, r, "covers", "Compare covers", map[string]any{
+		"System": system, "Region": region, "RegionName": name, "Regions": regions, "Systems": counts, "All": region == allRegions,
+		"Rows": rows[(n-1)*pageSize : min(n*pageSize, len(rows))], "Matches": len(rows), "Without": len(gs) - len(rows),
+		"Page": n, "Pages": pages, "Prev": link(n - 1), "Next": link(n + 1), "Here": link(n),
+	})
+}
+
 func (s *Server) serveCandidate(w http.ResponseWriter, r *http.Request, id, cand string) {
 	c, err := s.Scrape.Ensure(r.Context(), id, cand)
 	if err != nil {
@@ -328,7 +419,14 @@ func (s *Server) selectCandidate(w http.ResponseWriter, r *http.Request) {
 		})
 		return err
 	}()
-	back(w, r, gameURL(id, "#"+kind), "", err)
+	to := gameURL(id, "#"+kind)
+	if b := r.FormValue("back"); b != "" {
+		to = b
+		if err != nil {
+			to, _, _ = strings.Cut(b, "#") // errors are shown at the top
+		}
+	}
+	back(w, r, to, "", err)
 }
 
 func (s *Server) reviewed(w http.ResponseWriter, r *http.Request) {

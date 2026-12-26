@@ -35,6 +35,12 @@ Both layouts work, with or without a `Roms` folder on top:
 Existing artwork is imported as your first choice. A folder with a `.cue` or
 `.m3u` counts as one game.
 
+## Compare covers
+
+Scraping never replaces a cover you already have. It adds choices to the game's
+page and marks the game "New choices". To go through one region at a time, such as
+Japanese covers, or see every cover at once, open **Compare covers** above the game list.
+
 ## Export
 
 1. Make a set, from single games, whole systems, or both.

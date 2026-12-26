@@ -144,6 +144,7 @@ func (s *Server) Handler() http.Handler {
 	static, _ := fs.Sub(assets, "static")
 	m.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	m.HandleFunc("GET /{$}", s.games)
+	m.HandleFunc("GET /covers", s.covers)
 	m.HandleFunc("POST /scan", s.scan)
 	m.HandleFunc("POST /bulk", s.bulk)
 	m.HandleFunc("GET /games/{id}", s.game)

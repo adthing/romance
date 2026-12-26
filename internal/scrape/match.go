@@ -82,6 +82,22 @@ func Regions(name string) []string {
 	return out
 }
 
+// Region is a region that covers can be compared by.
+type Region struct{ Code, Name string }
+
+// AllRegions lists the regions in display order.
+var AllRegions = []Region{{"jp", "Japanese"}, {"us", "American"}, {"eu", "European"}, {"wor", "Worldwide"}, {"uk", "British"},
+	{"fr", "French"}, {"de", "German"}, {"es", "Spanish"}, {"it", "Italian"}, {"kr", "Korean"}, {"au", "Australian"}, {"br", "Brazilian"}}
+
+// RegionCodes reads a candidate's region, which each source writes its own
+// way: "jp", "us, eu" or "Japan".
+func RegionCodes(region string) []string {
+	if region == "" {
+		return nil
+	}
+	return Regions("(" + region + ")")
+}
+
 var unusual = regexp.MustCompile(`(?i)[\(\[](beta|proto|demo|sample|unl|pirate|hack|aftermarket|virtual console|kiosk)`)
 
 // rank orders results for a ROM: same region first, oddities last.

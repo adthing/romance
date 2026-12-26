@@ -19,6 +19,7 @@
     <select name="show" aria-label="Show" data-submit>{{range .Shows}}<option value="{{index . 0}}" {{if eq (index . 0) $.Filter.Show}}selected{{end}}>{{index . 1}}</option>{{end}}</select>
     <button>Search</button>
     <span class="muted">{{plural .Matches "game" "games"}}</span>
+    <a href="/covers?system={{.Filter.System}}">Compare covers</a>
   </form>
   <form method="post" action="/bulk" class="bulk-form">
     <input type="hidden" name="system" value="{{.Filter.System}}"><input type="hidden" name="q" value="{{.Filter.Q}}"><input type="hidden" name="show" value="{{.Filter.Show}}"><input type="hidden" name="back" value="{{.Here}}">
