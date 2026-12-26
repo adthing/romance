@@ -80,6 +80,7 @@ Settings. It loads after the built-in styles.
 ## Development
 
     make run          # build and start; pass flags with ARGS="..."
+    make reload       # rebuild and restart it, from another terminal
     make check        # formatting, vet and all tests
     make test-short   # skip the 25,000-game test
     make sdcard       # a fake NextUI card to export to

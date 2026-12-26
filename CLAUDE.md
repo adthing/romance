@@ -9,6 +9,9 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 - `make test-short` while working. One package: `go test ./internal/export`.
 - `make run ARGS="-data /tmp/romance-dev -library /path/to/roms"` to try it.
   Always pass `-data`; the default folder holds the user's real choices and keys.
+- `make reload` after a change, if the user has `make run` going: it rebuilds and
+  restarts that server with the same flags. It interrupts running jobs, so don't
+  use it during an export. Startup errors show in the user's terminal.
 - `make sdcard` creates a fake NextUI card in `testdata/sdcard` to export to.
 
 ## Rules that must hold
@@ -30,6 +33,7 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 ## Layout
 
 - `main.go`: flags, startup, shutdown
+- `reload.go`: the socket behind `make reload`
 - `internal/systems`: consoles, folder names and scraper IDs
 - `internal/config`: `config.toml`
 - `internal/store`: data types, JSON files, in-memory index
