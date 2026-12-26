@@ -1,0 +1,732 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"romance/internal/config"
+	"romance/internal/export"
+	"romance/internal/jobs"
+	"romance/internal/library"
+	"romance/internal/scrape"
+	"romance/internal/store"
+	"romance/internal/systems"
+)
+
+const pageSize = 60
+
+type systemCount struct {
+	ID, Name string
+	Count    int
+}
+
+type filter struct{ System, Q, Show string }
+
+func (f filter) values() url.Values {
+	v := url.Values{}
+	for k, x := range map[string]string{"system": f.System, "q": f.Q, "show": f.Show} {
+		if x != "" {
+			v.Set(k, x)
+		}
+	}
+	return v
+}
+
+// With returns the filter's address with one value changed.
+func (f filter) With(k, x string) string {
+	switch k {
+	case "system":
+		f.System = x
+	case "show":
+		f.Show = x
+	}
+	v := f.values()
+	if k == "page" {
+		v.Set("page", x)
+	}
+	return "/?" + v.Encode()
+}
+
+func readFilter(r *http.Request) filter {
+	return filter{r.FormValue("system"), strings.TrimSpace(r.FormValue("q")), r.FormValue("show")}
+}
+
+func (s *Server) match(f filter) []*store.Game {
+	all := s.St.Games()
+	var dups map[string][]*store.Game
+	if f.Show == "warnings" {
+		dups = library.Duplicates(all)
+	}
+	words := strings.Fields(strings.ToLower(f.Q))
+	var out []*store.Game
+	for _, g := range all {
+		if f.System != "" && g.System != f.System || g.Missing != (f.Show == "missing") {
+			continue
+		}
+		switch f.Show {
+		case "noart":
+			if g.Pick(store.BoxArt) != nil {
+				continue
+			}
+		case "review":
+			if !g.Review {
+				continue
+			}
+		case "warnings":
+			if len(g.Warnings) == 0 && dups[g.ID] == nil {
+				continue
+			}
+		}
+		if len(words) > 0 {
+			text := strings.ToLower(g.Title() + " " + g.Base())
+			if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
+				continue
+			}
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
+func (s *Server) systemCounts() (out []systemCount, total int) {
+	n := map[string]int{}
+	for _, g := range s.St.Games() {
+		if !g.Missing {
+			n[g.System]++
+			total++
+		}
+	}
+	for _, sys := range systems.All() {
+		if n[sys.ID] > 0 {
+			out = append(out, systemCount{sys.ID, sys.Name, n[sys.ID]})
+		}
+	}
+	return
+}
+
+func (s *Server) games(w http.ResponseWriter, r *http.Request) {
+	f := readFilter(r)
+	gs := s.match(f)
+	pages := max(1, (len(gs)+pageSize-1)/pageSize)
+	n, _ := strconv.Atoi(r.FormValue("page"))
+	n = min(max(n, 1), pages)
+	counts, total := s.systemCounts()
+	s.render(w, r, "games", "Games", map[string]any{
+		"Filter": f, "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total,
+		"Systems": counts, "Page": n, "Pages": pages, "Prev": f.With("page", fmt.Sprint(n-1)), "Next": f.With("page", fmt.Sprint(n+1)),
+		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Report": s.Lib.Report(), "Library": s.Cfg.Library,
+		"ConfigFile": s.Cfg.File, "Here": r.URL.RequestURI(), "Shows": [][2]string{
+			{"", "All games"}, {"noart", "No box art"}, {"review", "New choices"}, {"warnings", "Warnings"}, {"missing", "Missing files"}},
+	})
+}
+
+// StartScan begins a library scan in the background.
+func (s *Server) StartScan() error {
+	_, err := s.Jobs.Start("scan", "Scan library", func(ctx context.Context, h jobs.Handle) error {
+		rep, err := s.Lib.Scan(ctx, h.Progress)
+		if err != nil {
+			return err
+		}
+		for _, u := range rep.Unknown {
+			h.Problem("Folder not recognised: %s. Add it under [folders] in config.toml.", u)
+		}
+		for _, p := range rep.Problems {
+			h.Problem("%s", p)
+		}
+		h.Message(fmt.Sprintf("%d games: %d new, %d changed, %d renamed, %d missing; artwork imported for %d",
+			rep.Total, rep.Added, rep.Changed, rep.Renamed, rep.Missing, rep.Art))
+		return nil
+	})
+	return err
+}
+
+func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/activity", "", s.StartScan())
+}
+
+// bulk acts on the ticked games, or on everything the filter matches.
+func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
+	to := r.FormValue("back")
+	ids := r.Form["game"]
+	if r.FormValue("all") != "" {
+		ids = nil
+		for _, g := range s.match(readFilter(r)) {
+			ids = append(ids, g.ID)
+		}
+	}
+	if len(ids) == 0 {
+		back(w, r, to, "", errors.New("tick some games first, or tick “all matching games”"))
+		return
+	}
+	if r.FormValue("do") == "scrape" {
+		if err := s.Scrape.StartBatch(s.Jobs, r.Form["scraper"], ids, r.FormValue("refresh") != ""); err != nil {
+			back(w, r, to, "", err)
+			return
+		}
+		back(w, r, "/activity", "", nil)
+		return
+	}
+	id, name := r.FormValue("set"), strings.TrimSpace(r.FormValue("name"))
+	if id == "" && name == "" {
+		back(w, r, to, "", errors.New("choose a set or name a new one"))
+		return
+	}
+	// Look games up first: the store is locked while a set is updated.
+	var picked []*store.Game
+	for _, id := range ids {
+		if g, ok := s.St.Game(id); ok {
+			picked = append(picked, g)
+		}
+	}
+	c, err := s.St.UpdateSet(id, func(c *store.Set) error {
+		if id == "" {
+			c.Name = name
+		}
+		for _, g := range picked {
+			putGame(c, g, true)
+		}
+		return nil
+	})
+	if err != nil {
+		back(w, r, to, "", err)
+		return
+	}
+	back(w, r, to, plural(len(picked), "game is", "games are")+" in “"+c.Name+"”", nil)
+}
+
+// putGame puts a game in a set, or takes it out.
+func putGame(c *store.Set, g *store.Game, in bool) {
+	id := g.ID
+	drop := func(l []string) []string { return slices.DeleteFunc(l, func(x string) bool { return x == id }) }
+	c.Excluded = drop(c.Excluded)
+	if in {
+		if !c.Contains(g) {
+			c.Games = append(c.Games, id)
+		}
+		return
+	}
+	c.Games = drop(c.Games)
+	if slices.Contains(c.Systems, g.System) {
+		c.Excluded = append(c.Excluded, id)
+	}
+}
+
+type kindView struct {
+	Kind       string
+	Selected   *store.Candidate
+	Candidates []store.Candidate
+	None       bool
+}
+
+func (s *Server) game(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.St.Game(r.PathValue("id"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	var kinds []kindView
+	for _, k := range append(slices.Clone(store.ArtKinds), store.MetaKind) {
+		v := kindView{Kind: k, Selected: g.Pick(k)}
+		for _, c := range g.Candidates {
+			if c.Kind == k {
+				v.Candidates = append(v.Candidates, c)
+			}
+		}
+		kinds = append(kinds, v)
+	}
+	hist := slices.Clone(g.History)
+	slices.Reverse(hist)
+	type member struct {
+		*store.Set
+		In bool
+	}
+	var cols []member
+	for _, c := range s.St.Sets() {
+		cols = append(cols, member{c, c.Contains(g)})
+	}
+	text := r.FormValue("text")
+	if text == "" {
+		text = scrape.Clean(g.Base())
+	}
+	s.render(w, r, "game", g.Title(), map[string]any{
+		"Game": g, "Kinds": kinds, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
+		"Same": library.Duplicates(s.St.Games())[g.ID], "Text": text, "ArtKinds": store.ArtKinds,
+	})
+}
+
+func (s *Server) serveCandidate(w http.ResponseWriter, r *http.Request, id, cand string) {
+	c, err := s.Scrape.Ensure(r.Context(), id, cand)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "The image couldn't be loaded: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, s.Scrape.ArtPath(c))
+}
+
+func (s *Server) image(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.St.Game(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if c := g.Candidate(r.PathValue("cand")); c == nil || c.Kind == store.MetaKind {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	s.serveCandidate(w, r, g.ID, r.PathValue("cand"))
+}
+
+func (s *Server) selectedArt(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.St.Game(r.PathValue("id"))
+	if ok {
+		if c := g.Pick(r.PathValue("kind")); c != nil && c.Kind != store.MetaKind {
+			w.Header().Set("Cache-Control", "no-cache")
+			s.serveCandidate(w, r, g.ID, c.ID)
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+func gameURL(id, frag string) string { return "/games/" + url.PathEscape(id) + frag }
+
+func (s *Server) selectCandidate(w http.ResponseWriter, r *http.Request) {
+	id, kind, cand := r.PathValue("id"), r.FormValue("kind"), r.FormValue("candidate")
+	err := func() error {
+		if kind != store.MetaKind && !slices.Contains(store.ArtKinds, kind) {
+			return errors.New("unknown artwork type")
+		}
+		if cand != "" {
+			c, err := s.Scrape.Ensure(r.Context(), id, cand)
+			if err != nil {
+				return err
+			}
+			if c.Kind != kind {
+				return errors.New("that belongs to another artwork type")
+			}
+		}
+		_, err := s.St.UpdateGame(id, func(g *store.Game) error {
+			g.Select(kind, cand)
+			g.Review = false
+			return nil
+		})
+		return err
+	}()
+	back(w, r, gameURL(id, "#"+kind), "", err)
+}
+
+func (s *Server) reviewed(w http.ResponseWriter, r *http.Request) {
+	_, err := s.St.UpdateGame(r.PathValue("id"), func(g *store.Game) error { g.Review = false; return nil })
+	back(w, r, gameURL(r.PathValue("id"), ""), "Kept your current choices", err)
+}
+
+func (s *Server) search(w http.ResponseWriter, r *http.Request) {
+	id, text := r.PathValue("id"), strings.TrimSpace(r.FormValue("text"))
+	g, ok := s.St.Game(id)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	q := text
+	if text == scrape.Clean(g.Base()) {
+		q = "" // unchanged: let sources use the ROM itself, which is more precise
+	}
+	n, asked := 0, 0
+	var errs []error
+	for _, sid := range r.Form["scraper"] {
+		sc, ok := s.Scrape.Scraper(sid)
+		if !ok || sc.Ready() != "" {
+			continue
+		}
+		asked++
+		m, err := s.Scrape.Run(r.Context(), sc, id, q)
+		n += m
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", sc.Name(), err))
+		}
+	}
+	if asked == 0 {
+		errs = append(errs, errors.New("choose at least one source that is set up"))
+	}
+	msg := "No new results"
+	if n > 0 {
+		msg = plural(n, "new result", "new results")
+	}
+	back(w, r, gameURL(id, "?text="+url.QueryEscape(text)), msg, errors.Join(errs...))
+}
+
+func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
+	id, kind := r.PathValue("id"), r.FormValue("kind")
+	f, h, err := r.FormFile("image")
+	if err == nil {
+		defer f.Close()
+		var b []byte
+		if b, err = io.ReadAll(f); err == nil {
+			err = s.Scrape.Upload(id, kind, h.Filename, b)
+		}
+	} else {
+		err = errors.New("choose an image of up to 25 MB")
+	}
+	back(w, r, gameURL(id, "#"+kind), "Image added", err)
+}
+
+func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
+	type row struct {
+		*store.Set
+		Count int
+	}
+	var rows []row
+	for _, c := range s.St.Sets() {
+		rows = append(rows, row{c, len(s.St.GamesIn([]string{c.ID}))})
+	}
+	counts, _ := s.systemCounts()
+	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts})
+}
+
+func fillSet(r *http.Request) func(*store.Set) error {
+	return func(c *store.Set) error {
+		c.Name = strings.TrimSpace(r.FormValue("name"))
+		if c.Name == "" {
+			return errors.New("give the set a name")
+		}
+		c.Systems = nil
+		for _, id := range r.Form["system"] {
+			if _, ok := systems.Get(id); ok {
+				c.Systems = append(c.Systems, id)
+			}
+		}
+		return nil
+	}
+}
+
+func (s *Server) createSet(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	c, err := s.St.UpdateSet("", fillSet(r))
+	if err != nil {
+		back(w, r, "/sets", "", err)
+		return
+	}
+	back(w, r, "/sets/"+c.ID, "Set created", nil)
+}
+
+func (s *Server) set(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.St.Set(r.PathValue("id"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	gs := s.St.GamesIn([]string{c.ID})
+	var total int64
+	for _, g := range gs {
+		total += g.Size()
+	}
+	var excluded []*store.Game
+	for _, id := range c.Excluded {
+		if g, ok := s.St.Game(id); ok && !g.Missing {
+			excluded = append(excluded, g)
+		}
+	}
+	pages := max(1, (len(gs)+pageSize-1)/pageSize)
+	n, _ := strconv.Atoi(r.FormValue("page"))
+	n = min(max(n, 1), pages)
+	counts, _ := s.systemCounts()
+	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
+		"Excluded": excluded, "Systems": counts, "Page": n, "Pages": pages, "Prev": fmt.Sprintf("?page=%d", n-1), "Next": fmt.Sprintf("?page=%d", n+1)})
+}
+
+func (s *Server) updateSet(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	_, err := s.St.UpdateSet(r.PathValue("id"), fillSet(r))
+	back(w, r, "/sets/"+r.PathValue("id"), "Saved", err)
+}
+
+func (s *Server) changeSetGame(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.St.Game(r.FormValue("game"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	_, err := s.St.UpdateSet(r.PathValue("id"), func(c *store.Set) error {
+		putGame(c, g, r.FormValue("in") != "")
+		return nil
+	})
+	back(w, r, r.FormValue("back"), "", err)
+}
+
+func (s *Server) deleteSet(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/sets", "Set deleted. Your games are untouched.", s.St.DeleteSet(r.PathValue("id")))
+}
+
+func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
+	type row struct {
+		*store.Device
+		Preset export.Preset
+		State  export.CardState
+		Count  int
+	}
+	var rows []row
+	for _, d := range s.St.Devices() {
+		p, _ := export.GetPreset(d.Preset)
+		rows = append(rows, row{d, p, export.Check(s.Cfg, d), len(s.St.GamesIn(d.Sets))})
+	}
+	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": export.Presets(), "Sets": s.St.Sets(),
+		"D": &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}, "ArtKinds": store.ArtKinds})
+}
+
+func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
+	return func(d *store.Device) error {
+		d.Name = strings.TrimSpace(r.FormValue("name"))
+		if d.Name == "" {
+			return errors.New("give the device a name")
+		}
+		p := strings.TrimSpace(r.FormValue("path"))
+		if p == "" {
+			return errors.New("enter the folder where the card is mounted")
+		}
+		if p = filepath.Clean(p); !filepath.IsAbs(p) {
+			return errors.New("the path must be a full path, starting with /")
+		}
+		d.Path = p
+		if _, ok := export.GetPreset(r.FormValue("preset")); !ok {
+			return errors.New("choose a frontend")
+		}
+		d.Preset = r.FormValue("preset")
+		if k := r.FormValue("art_kind"); slices.Contains(store.ArtKinds, k) {
+			d.ArtKind = k
+		}
+		d.Sets = slices.Clone(r.Form["set"])
+		return nil
+	}
+}
+
+func (s *Server) createDevice(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	d, err := s.St.UpdateDevice("", s.fillDevice(r))
+	if err != nil {
+		back(w, r, "/devices", "", err)
+		return
+	}
+	back(w, r, "/devices/"+d.ID, "Device added", nil)
+}
+
+func (s *Server) device(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.St.Device(r.PathValue("id"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	p, _ := export.GetPreset(d.Preset)
+	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Preset": p, "State": export.Check(s.Cfg, d), "Presets": export.Presets(),
+		"Sets": s.St.Sets(), "Count": len(s.St.GamesIn(d.Sets)), "ArtKinds": store.ArtKinds})
+}
+
+func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	_, err := s.St.UpdateDevice(r.PathValue("id"), s.fillDevice(r))
+	back(w, r, "/devices/"+r.PathValue("id"), "Saved", err)
+}
+
+func (s *Server) setupDevice(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/devices/"+r.PathValue("id"), "This card is ready", export.Setup(s.Cfg, s.St, r.PathValue("id")))
+}
+
+func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.St.Device(r.PathValue("id"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	p, err := s.Export.Plan(d)
+	if err != nil {
+		back(w, r, "/devices/"+d.ID, "", err)
+		return
+	}
+	type section struct {
+		Title, Help string
+		Action      export.Action
+		Ops         []export.Op
+	}
+	var secs []section
+	for _, x := range []section{
+		{"Left alone", "romance didn't write these, or can't export them. Sort them out by hand if you want them exported.", export.Conflict, nil},
+		{"Remove", "romance exported these earlier and they are no longer selected.", export.Remove, nil},
+		{"Add", "", export.Add, nil}, {"Update", "", export.Update, nil},
+		{"Already on the card", "Identical files that romance didn't put there. It will never delete them.", export.Present, nil},
+	} {
+		if x.Ops = p.Of(x.Action); len(x.Ops) > 0 {
+			secs = append(secs, x)
+		}
+	}
+	s.render(w, r, "preview", "Preview: "+d.Name, map[string]any{"D": d, "P": p, "Sections": secs, "Same": len(p.Of(export.Same))})
+}
+
+func (s *Server) export(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.St.Device(r.PathValue("id"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	token := r.FormValue("token")
+	// Keyed by path, so two devices can't write to one card at once.
+	_, err := s.Jobs.Start("export:"+d.Path, "Export to "+d.Name, func(ctx context.Context, h jobs.Handle) error {
+		return s.Export.Apply(ctx, d, token, h)
+	})
+	back(w, r, "/activity", "", err)
+}
+
+func (s *Server) deleteDevice(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/devices", "Device removed. Its card is untouched.", s.St.DeleteDevice(r.PathValue("id")))
+}
+
+func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, "activity", "Activity", s.activityData())
+}
+
+func (s *Server) activityData() map[string]any {
+	l := s.Jobs.List()
+	return map[string]any{"Jobs": l, "Active": slices.ContainsFunc(l, func(j jobs.Status) bool { return j.Active() })}
+}
+
+func (s *Server) activityList(w http.ResponseWriter, r *http.Request) {
+	s.partial(w, "activity", "jobs", s.activityData())
+}
+
+func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
+	s.Jobs.Cancel(r.PathValue("id"))
+	back(w, r, "/activity", "", nil)
+}
+
+var themeName = regexp.MustCompile(`^[A-Za-z0-9 _-]+\.css$`)
+
+func (s *Server) themes() (out []string) {
+	es, _ := os.ReadDir(s.St.ThemesDir())
+	for _, e := range es {
+		if !e.IsDir() && themeName.MatchString(e.Name()) {
+			out = append(out, e.Name())
+		}
+	}
+	return
+}
+
+type keyField struct {
+	Name, Label string
+	Secret      bool
+	Saved       bool // the value itself is never sent to the browser
+}
+
+type keyForm struct {
+	ID, Name, Help, Link string
+	Fields               []keyField
+}
+
+func (f keyForm) Any() bool {
+	return slices.ContainsFunc(f.Fields, func(k keyField) bool { return k.Saved })
+}
+
+func (s *Server) keyForms() ([]keyForm, error) {
+	c, err := config.Load(s.Cfg.DataDir, "")
+	if err != nil {
+		return nil, err
+	}
+	i, ss := c.IGDB, c.ScreenScraper
+	return []keyForm{
+		{"igdb", "IGDB", "Create an application in the Twitch developer console to get these.", "https://dev.twitch.tv/console", []keyField{
+			{"client_id", "Client ID", false, i.ClientID != ""}, {"client_secret", "Client secret", true, i.ClientSecret != ""}}},
+		{"screenscraper", "ScreenScraper", "The developer pair is required. Your own account is optional and may raise your daily limit.", "https://www.screenscraper.fr", []keyField{
+			{"dev_id", "Developer ID", false, ss.DevID != ""}, {"dev_password", "Developer password", true, ss.DevPassword != ""},
+			{"user", "Your username", false, ss.User != ""}, {"password", "Your password", true, ss.Password != ""}}},
+	}, nil
+}
+
+func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
+	forms, err := s.keyForms()
+	if err != nil {
+		back(w, r, "/settings", "", err)
+		return
+	}
+	i := slices.IndexFunc(forms, func(f keyForm) bool { return f.ID == r.PathValue("source") })
+	if i < 0 {
+		s.notFound(w, r)
+		return
+	}
+	remove := r.PostFormValue("do") == "remove"
+	values := map[string]string{}
+	for _, f := range forms[i].Fields {
+		v := r.PostFormValue(f.Name)
+		if f.Name != "password" { // may really start or end with a space
+			v = strings.TrimSpace(v)
+		}
+		if remove {
+			values[f.Name] = ""
+		} else if v != "" {
+			values[f.Name] = v
+		}
+	}
+	if len(values) == 0 {
+		back(w, r, "/settings", "", errors.New("nothing to save: every field was empty"))
+		return
+	}
+	c, err := config.SaveKeys(s.Cfg.File, forms[i].ID, values)
+	if err != nil {
+		back(w, r, "/settings", "", err)
+		return
+	}
+	s.Scrape.UseKeys(c)
+	msg := forms[i].Name + " keys saved"
+	if remove {
+		msg = forms[i].Name + " keys removed"
+	}
+	back(w, r, "/settings", msg, nil)
+}
+
+// local reports whether only this computer can connect.
+func (s *Server) local() bool {
+	h, _, _ := net.SplitHostPort(s.Cfg.Listen)
+	ip := net.ParseIP(h)
+	return h == "localhost" || ip != nil && ip.IsLoopback()
+}
+
+func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
+	forms, err := s.keyForms()
+	problem := ""
+	if err != nil {
+		problem = err.Error()
+	}
+	s.render(w, r, "settings", "Settings", map[string]any{"Keys": forms, "KeysProblem": problem, "Local": s.local(), "Cfg": s.Cfg, "Scrapers": s.Scrape.Scrapers(), "Themes": s.themes(),
+		"Theme": s.St.Settings().Theme, "ThemesDir": s.St.ThemesDir(), "Report": s.Lib.Report()})
+}
+
+func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
+	t := r.FormValue("theme")
+	if t != "" && !slices.Contains(s.themes(), t) {
+		back(w, r, "/settings", "", errors.New("that theme file is gone"))
+		return
+	}
+	back(w, r, "/settings", "Saved", s.St.SaveSettings(store.Settings{Theme: t}))
+}
+
+func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
+	t := s.St.Settings().Theme
+	if !themeName.MatchString(t) {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeFile(w, r, filepath.Join(s.St.ThemesDir(), t))
+}

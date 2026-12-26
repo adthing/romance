@@ -1,0 +1,23 @@
+{{define "content"}}
+<h1>{{.D.Name}}</h1>
+<p class="muted">{{.Preset.Name}}: {{.Preset.Note}}</p>
+{{if .Preset.Untested}}<p class="notice notice-warn">This frontend's export hasn't been tried on a real device.</p>{{end}}
+<section class="panel">
+{{if .State.OK}}
+  <p>The card is ready, with {{size .State.Free}} free. {{plural .Count "game is" "games are"}} selected.</p>
+  <a class="button primary" href="/devices/{{.D.ID}}/preview">Preview export</a>
+{{else if .State.Setup}}
+  <h2>Set up this card</h2>
+  {{if .State.Known}}<p>This card was used with romance before, as “{{.State.Known}}”. romance will continue from what it exported then.</p>
+  {{else}}<p>romance will add a small <code>.romance</code> folder to <code>{{.D.Path}}</code> so it can recognise this card later. It never touches files it didn't write.</p>{{end}}
+  {{if not .State.Mounted}}<p class="notice notice-warn">This folder isn't a separate drive. If you expected an SD card here, check that it's mounted.</p>{{end}}
+  <form method="post" action="/devices/{{.D.ID}}/setup"><button class="primary">Set up this card</button></form>
+{{else}}<p class="notice notice-error">Can't export: {{.State.Problem}}</p>{{end}}
+</section>
+<form class="panel" method="post" action="/devices/{{.D.ID}}">
+  <h2>Settings</h2>
+  {{template "device-fields" .}}
+  <button>Save</button>
+</form>
+<form method="post" action="/devices/{{.D.ID}}/delete" data-confirm="Remove this device from romance? Its card is left as it is."><button class="danger">Remove device</button></form>
+{{end}}

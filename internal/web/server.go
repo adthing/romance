@@ -1,0 +1,224 @@
+// Package web serves the user interface.
+package web
+
+import (
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"romance/internal/config"
+	"romance/internal/export"
+	"romance/internal/jobs"
+	"romance/internal/library"
+	"romance/internal/scrape"
+	"romance/internal/store"
+	"romance/internal/systems"
+)
+
+//go:embed templates static
+var assets embed.FS
+
+type Server struct {
+	Cfg    *config.Config
+	St     *store.Store
+	Lib    *library.Library
+	Scrape *scrape.Manager
+	Export *export.Exporter
+	Jobs   *jobs.Manager
+
+	pages map[string]*template.Template
+}
+
+func size(n int64) string {
+	switch {
+	case n < 0:
+		return "unknown"
+	case n < 1<<10:
+		return fmt.Sprintf("%d B", n)
+	case n < 1<<20:
+		return fmt.Sprintf("%d KB", n>>10)
+	case n < 1<<30:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	}
+	return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+func (s *Server) load() {
+	funcs := template.FuncMap{
+		"size": size, "plural": plural, "system": systems.Name, "kind": store.KindName, "source": s.Scrape.SourceName,
+		"has":   func(l []string, v string) bool { return slices.Contains(l, v) },
+		"date":  func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
+		"dict":  dict,
+		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
+	}
+	s.pages = map[string]*template.Template{}
+	files, _ := fs.Glob(assets, "templates/*.html")
+	for _, f := range files {
+		name := strings.TrimSuffix(filepath.Base(f), ".html")
+		if name == "layout" {
+			continue
+		}
+		s.pages[name] = template.Must(template.New(name).Funcs(funcs).ParseFS(assets, "templates/layout.html", f))
+	}
+}
+
+func dict(kv ...any) map[string]any {
+	m := map[string]any{}
+	for i := 0; i+1 < len(kv); i += 2 {
+		m[kv[i].(string)] = kv[i+1]
+	}
+	return m
+}
+
+type page struct {
+	Title  string
+	Nav    string
+	Theme  string
+	Notice string
+	Error  string
+	Active int
+	Data   any
+}
+
+func (s *Server) render(w http.ResponseWriter, r *http.Request, name, title string, data any) {
+	p := page{Title: title, Nav: name, Theme: s.St.Settings().Theme, Notice: r.URL.Query().Get("ok"), Error: r.URL.Query().Get("error"), Data: data}
+	for _, j := range s.Jobs.List() {
+		if j.Active() {
+			p.Active++
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := s.pages[name].ExecuteTemplate(w, "layout", p); err != nil {
+		log.Printf("template %s: %v", name, err)
+	}
+}
+
+func (s *Server) partial(w http.ResponseWriter, page, block string, data any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := s.pages[page].ExecuteTemplate(w, block, data); err != nil {
+		log.Printf("template %s/%s: %v", page, block, err)
+	}
+}
+
+// back redirects after a form, showing the outcome on the next page.
+func back(w http.ResponseWriter, r *http.Request, to, ok string, err error) {
+	u, perr := url.Parse(to)
+	if perr != nil || u.IsAbs() || u.Host != "" || !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(u.Path, "//") {
+		u = &url.URL{Path: "/"}
+	}
+	q := u.Query()
+	q.Del("ok")
+	q.Del("error")
+	if err != nil {
+		q.Set("error", err.Error())
+	} else if ok != "" {
+		q.Set("ok", ok)
+	}
+	u.RawQuery = q.Encode()
+	http.Redirect(w, r, u.String(), http.StatusSeeOther)
+}
+
+func (s *Server) Handler() http.Handler {
+	s.load()
+	m := http.NewServeMux()
+	static, _ := fs.Sub(assets, "static")
+	m.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	m.HandleFunc("GET /{$}", s.games)
+	m.HandleFunc("POST /scan", s.scan)
+	m.HandleFunc("POST /bulk", s.bulk)
+	m.HandleFunc("GET /games/{id}", s.game)
+	m.HandleFunc("GET /games/{id}/image/{cand}", s.image)
+	m.HandleFunc("GET /games/{id}/art/{kind}", s.selectedArt)
+	m.HandleFunc("POST /games/{id}/select", s.selectCandidate)
+	m.HandleFunc("POST /games/{id}/search", s.search)
+	m.HandleFunc("POST /games/{id}/upload", s.upload)
+	m.HandleFunc("POST /games/{id}/reviewed", s.reviewed)
+	m.HandleFunc("GET /sets", s.sets)
+	m.HandleFunc("POST /sets", s.createSet)
+	m.HandleFunc("GET /sets/{id}", s.set)
+	m.HandleFunc("POST /sets/{id}", s.updateSet)
+	m.HandleFunc("POST /sets/{id}/game", s.changeSetGame)
+	m.HandleFunc("POST /sets/{id}/delete", s.deleteSet)
+	m.HandleFunc("GET /devices", s.devices)
+	m.HandleFunc("POST /devices", s.createDevice)
+	m.HandleFunc("GET /devices/{id}", s.device)
+	m.HandleFunc("POST /devices/{id}", s.updateDevice)
+	m.HandleFunc("POST /devices/{id}/setup", s.setupDevice)
+	m.HandleFunc("GET /devices/{id}/preview", s.preview)
+	m.HandleFunc("POST /devices/{id}/export", s.export)
+	m.HandleFunc("POST /devices/{id}/delete", s.deleteDevice)
+	m.HandleFunc("GET /activity", s.activity)
+	m.HandleFunc("GET /activity/list", s.activityList)
+	m.HandleFunc("POST /activity/{id}/stop", s.stopJob)
+	m.HandleFunc("GET /settings", s.settings)
+	m.HandleFunc("POST /settings", s.saveSettings)
+	m.HandleFunc("POST /settings/keys/{source}", s.saveKeys)
+	m.HandleFunc("GET /theme.css", s.theme)
+
+	// There is no login, so stop other websites from using romance through the
+	// user's browser: cross-site posts, and names that resolve to this machine.
+	return s.checkHost(headers(http.NewCrossOriginProtection().Handler(limit(m))))
+}
+
+func limit(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 40<<20)
+		h.ServeHTTP(w, r)
+	})
+}
+
+func headers(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		h.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) checkHost(h http.Handler) http.Handler {
+	host, _ := os.Hostname()
+	allowed := []string{"localhost", strings.ToLower(host)}
+	for _, a := range s.Cfg.AllowedHosts {
+		allowed = append(allowed, strings.ToLower(a))
+	}
+	if l, _, err := net.SplitHostPort(s.Cfg.Listen); err == nil && l != "" {
+		allowed = append(allowed, strings.ToLower(l))
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := r.Host
+		if n, _, err := net.SplitHostPort(name); err == nil {
+			name = n
+		}
+		name = strings.ToLower(strings.Trim(name, "[]"))
+		if net.ParseIP(name) == nil && !slices.Contains(allowed, name) {
+			http.Error(w, "This address isn't allowed. Add it to allowed_hosts in config.toml.", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/", "", errors.New("that no longer exists"))
+}

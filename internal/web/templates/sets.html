@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>Sets</h1>
+{{if .Rows}}<ul class="rows">{{range .Rows}}<li><a href="/sets/{{.ID}}"><strong>{{.Name}}</strong> <span class="muted">{{plural .Count "game" "games"}}</span></a></li>{{end}}</ul>
+{{else}}<p class="muted">A set is a list of games you can put on one or more devices.</p>{{end}}
+<form class="panel" method="post" action="/sets">
+  <h2>New set</h2>
+  <label class="field">Name <input name="name" required></label>
+  <fieldset class="choices"><legend>Whole systems, including games you add later</legend>
+  {{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}"> {{.Name}} <span class="count">{{.Count}}</span></label>
+  {{end}}</fieldset>
+  <button>Create set</button>
+</form>
+{{end}}

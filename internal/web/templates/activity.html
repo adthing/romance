@@ -1,0 +1,10 @@
+{{define "content"}}<h1>Activity</h1>{{template "jobs" .}}{{end}}
+{{define "jobs"}}<div id="jobs" {{if .Active}}hx-get="/activity/list" hx-trigger="every 1s" hx-swap="outerHTML"{{end}}>
+{{range .Jobs}}<section class="panel job job-{{.State}}">
+  <h2>{{.Title}} <span class="tag{{if eq .State "failed"}} tag-warn{{end}}">{{.State}}</span></h2>
+  {{if .Active}}<progress max="100" value="{{.Percent}}">{{.Percent}}%</progress><p class="muted path">{{.Current}}</p>
+  <form method="post" action="/activity/{{.ID}}/stop"><button>Stop</button></form>{{end}}
+  {{with .Message}}<p>{{.}}</p>{{end}}
+  {{if .Problems}}<details {{if not .Active}}open{{end}}><summary>{{plural (len .Problems) "note" "notes"}}</summary><ul class="ops">{{range .Problems}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+</section>{{else}}<p class="muted">Scans, scraping and exports appear here.</p>{{end}}
+</div>{{end}}

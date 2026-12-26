@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Settings</h1>
+{{range .Cfg.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
+<section class="panel"><h2>Library</h2>
+<p>{{if .Cfg.Library}}<code>{{.Cfg.Library}}</code>{{else}}Not set{{end}}</p>
+<p class="muted">Change this in <code>{{.Cfg.File}}</code>, then restart romance.</p></section>
+<section class="panel"><h2>Sources</h2><ul class="rows">{{range .Scrapers}}<li><strong>{{.Name}}</strong> <span class="muted">{{with .Ready}}Not configured. {{.}}{{else}}Ready{{end}}</span></li>{{end}}</ul></section>
+{{with .KeysProblem}}<p class="notice notice-error">Keys can't be changed: {{.}}</p>{{end}}
+{{if not .Local}}<p class="notice notice-warn">romance is open to your network without a login or encryption. Anyone who can reach it can use or replace your keys, but this page never shows them.</p>{{end}}
+{{range .Keys}}<form class="panel" method="post" action="/settings/keys/{{.ID}}" autocomplete="off"><h2>{{.Name}} keys</h2>
+<p class="muted">{{.Help}} <a href="{{.Link}}" target="_blank" rel="noreferrer">Open the site</a></p>
+{{range .Fields}}<label class="field"><span>{{.Label}}{{if .Saved}} <span class="tag">Saved</span>{{end}}</span> <input name="{{.Name}}" type="{{if .Secret}}password{{else}}text{{end}}" autocomplete="{{if .Secret}}new-password{{else}}off{{end}}" spellcheck="false" {{if .Saved}}placeholder="Leave empty to keep"{{end}}></label>
+{{end}}<button>Save keys</button>{{if .Any}} <button class="danger" name="do" value="remove" data-confirm="Remove the saved {{.Name}} keys?">Remove keys</button>{{end}}</form>
+{{end}}
+<form class="panel" method="post" action="/settings"><h2>Theme</h2>
+<label class="field">Style <select name="theme"><option value="">Default</option>{{range .Themes}}<option {{if eq . $.Theme}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<p class="muted">Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>. The README lists the variables and class names you can use.</p>
+<button>Save</button></form>
+{{end}}

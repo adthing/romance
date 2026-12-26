@@ -1,0 +1,55 @@
+{{define "content"}}
+{{if not .Library}}
+<section class="empty"><h1>Choose your ROM folder</h1>
+<p>Set <code>library</code> in <code>{{.ConfigFile}}</code>, then restart romance.</p></section>
+{{else}}
+<div class="with-sidebar">
+<aside class="sidebar">
+  <nav aria-label="Systems">
+    <a href="{{.Filter.With "system" ""}}" {{if not .Filter.System}}aria-current="true"{{end}}>All systems <span class="count">{{.Total}}</span></a>
+    {{range .Systems}}<a href="{{$.Filter.With "system" .ID}}" {{if eq .ID $.Filter.System}}aria-current="true"{{end}}>{{.Name}} <span class="count">{{.Count}}</span></a>
+    {{end}}
+  </nav>
+  <form method="post" action="/scan"><button>Scan library</button></form>
+</aside>
+<div>
+  <form class="toolbar" method="get" action="/">
+    <input type="hidden" name="system" value="{{.Filter.System}}">
+    <input type="search" name="q" value="{{.Filter.Q}}" placeholder="Search games" aria-label="Search games">
+    <select name="show" aria-label="Show" data-submit>{{range .Shows}}<option value="{{index . 0}}" {{if eq (index . 0) $.Filter.Show}}selected{{end}}>{{index . 1}}</option>{{end}}</select>
+    <button>Search</button>
+    <span class="muted">{{plural .Matches "game" "games"}}</span>
+  </form>
+  <form method="post" action="/bulk" class="bulk-form">
+    <input type="hidden" name="system" value="{{.Filter.System}}"><input type="hidden" name="q" value="{{.Filter.Q}}"><input type="hidden" name="show" value="{{.Filter.Show}}"><input type="hidden" name="back" value="{{.Here}}">
+    {{if .Games}}
+    <details class="panel bulk">
+      <summary>Add to a set or scrape</summary>
+      <p><label><input type="checkbox" name="all" value="1"> All {{.Matches}} matching games, not just the ticked ones</label></p>
+      <div class="columns">
+        <div>
+          <label class="field">Set <select name="set"><option value="">New set…</option>{{range .Sets}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+          <label class="field">New name <input name="name"></label>
+          <button name="do" value="add">Add to set</button>
+        </div>
+        <div>
+          {{template "scrapers" .Scrapers}}
+          <label><input type="checkbox" name="refresh" value="1"> Ask again even if asked in the last 30 days</label>
+          <p><button name="do" value="scrape">Find artwork and details</button></p>
+        </div>
+      </div>
+    </details>
+    <ul class="grid">
+    {{range .Games}}<li class="card">
+      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title">{{.Title}}</span></a>
+      <span class="card-meta"><label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label> {{system .System}}
+      {{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}{{if .Review}}<span class="tag">New choices</span>{{end}}</span>
+    </li>
+    {{end}}</ul>
+    {{else}}<p class="empty">{{if .Total}}No games match.{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
+  </form>
+  {{template "pager" .}}
+</div>
+</div>
+{{end}}
+{{end}}

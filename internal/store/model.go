@@ -1,0 +1,227 @@
+package store
+
+import (
+	"maps"
+	"path"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Kinds of candidate. Meta candidates carry text instead of an image.
+const (
+	BoxArt     = "boxart"
+	Screenshot = "screenshot"
+	TitleShot  = "title"
+	Logo       = "logo"
+	MetaKind   = "meta"
+)
+
+// ArtKinds lists the image kinds in display order.
+var ArtKinds = []string{BoxArt, Screenshot, TitleShot, Logo}
+
+func KindName(k string) string {
+	switch k {
+	case BoxArt:
+		return "Box art"
+	case Screenshot:
+		return "Screenshot"
+	case TitleShot:
+		return "Title screen"
+	case Logo:
+		return "Logo"
+	case MetaKind:
+		return "Description"
+	}
+	return k
+}
+
+// File is one file of a game, relative to the ROM root.
+type File struct {
+	Path  string    `json:"path"`
+	Size  int64     `json:"size"`
+	MTime time.Time `json:"mtime"`
+}
+
+type Hashes struct {
+	Key  string `json:"key"` // size and time of the file these belong to
+	CRC  string `json:"crc"`
+	MD5  string `json:"md5"`
+	SHA1 string `json:"sha1"`
+}
+
+type Meta struct {
+	Title       string  `json:"title,omitempty"`
+	Description string  `json:"description,omitempty"`
+	Developer   string  `json:"developer,omitempty"`
+	Publisher   string  `json:"publisher,omitempty"`
+	Genre       string  `json:"genre,omitempty"`
+	Released    string  `json:"released,omitempty"` // YYYY-MM-DD, or a prefix of it
+	Players     string  `json:"players,omitempty"`
+	Rating      float64 `json:"rating,omitempty"` // 0 to 1
+}
+
+// Candidate is one result a user can pick. Candidates are never deleted.
+type Candidate struct {
+	ID      string    `json:"id"`
+	Kind    string    `json:"kind"`
+	Source  string    `json:"source"`
+	Title   string    `json:"title,omitempty"`
+	Region  string    `json:"region,omitempty"`
+	URL     string    `json:"url,omitempty"`  // without credentials
+	File    string    `json:"file,omitempty"` // relative to the art folder, once downloaded
+	Origin  string    `json:"origin,omitempty"`
+	Meta    *Meta     `json:"meta,omitempty"`
+	FoundAt time.Time `json:"found_at"`
+}
+
+type Selection struct {
+	Kind      string    `json:"kind"`
+	Candidate string    `json:"candidate"` // empty means "none"
+	At        time.Time `json:"at"`
+}
+
+// Lookup remembers that a scraper was asked, including when it found nothing.
+type Lookup struct {
+	At    time.Time `json:"at"`
+	Found bool      `json:"found"`
+}
+
+// Game is one entry in the library: a file, or a folder holding a multi-disc game.
+type Game struct {
+	ID       string    `json:"id"`
+	System   string    `json:"system"`
+	Folder   string    `json:"folder"` // system folder name
+	Path     string    `json:"path"`   // relative to the ROM root, always with slashes
+	IsDir    bool      `json:"is_dir,omitempty"`
+	Launch   string    `json:"launch"` // file the emulator opens, relative to the ROM root
+	Files    []File    `json:"files"`
+	Quick    string    `json:"quick"`
+	Warnings []string  `json:"warnings,omitempty"`
+	Missing  bool      `json:"missing,omitempty"`
+	Added    time.Time `json:"added"`
+
+	Hashes     *Hashes           `json:"hashes,omitempty"`
+	Candidates []Candidate       `json:"candidates,omitempty"`
+	Selected   map[string]string `json:"selected,omitempty"`
+	History    []Selection       `json:"history,omitempty"`
+	Lookups    map[string]Lookup `json:"lookups,omitempty"`
+	Review     bool              `json:"review,omitempty"`
+}
+
+// Base is the ROM name frontends use for artwork: no extension for files, the
+// folder name for multi-disc games.
+func (g *Game) Base() string {
+	b := path.Base(g.Path)
+	if g.IsDir {
+		return b
+	}
+	if strings.HasSuffix(strings.ToLower(b), ".p8.png") {
+		return b[:len(b)-len(".p8.png")]
+	}
+	return strings.TrimSuffix(b, path.Ext(b))
+}
+
+// Title is the chosen title, or the ROM name.
+func (g *Game) Title() string {
+	if c := g.Pick(MetaKind); c != nil && c.Meta != nil && c.Meta.Title != "" {
+		return c.Meta.Title
+	}
+	return g.Base()
+}
+
+func (g *Game) Size() (n int64) {
+	for _, f := range g.Files {
+		n += f.Size
+	}
+	return
+}
+
+// LaunchFile returns the file the emulator opens.
+func (g *Game) LaunchFile() File {
+	for _, f := range g.Files {
+		if f.Path == g.Launch {
+			return f
+		}
+	}
+	return File{Path: g.Launch}
+}
+
+func (g *Game) Candidate(id string) *Candidate {
+	if id == "" {
+		return nil
+	}
+	for i := range g.Candidates {
+		if g.Candidates[i].ID == id {
+			return &g.Candidates[i]
+		}
+	}
+	return nil
+}
+
+// Pick returns the selected candidate of a kind, or nil.
+func (g *Game) Pick(kind string) *Candidate { return g.Candidate(g.Selected[kind]) }
+
+// Select changes the choice for a kind and records it.
+func (g *Game) Select(kind, candidate string) {
+	if g.Selected[kind] == candidate {
+		return
+	}
+	if g.Selected == nil {
+		g.Selected = map[string]string{}
+	}
+	g.Selected[kind] = candidate
+	g.History = append(g.History, Selection{kind, candidate, time.Now().UTC()})
+}
+
+// AddCandidate adds c unless it is already known, and reports whether it did.
+func (g *Game) AddCandidate(c Candidate) bool {
+	if g.Candidate(c.ID) != nil {
+		return false
+	}
+	if c.FoundAt.IsZero() {
+		c.FoundAt = time.Now().UTC()
+	}
+	g.Candidates = append(g.Candidates, c)
+	return true
+}
+
+// Clone returns a copy that is safe to modify.
+func (g *Game) Clone() *Game {
+	n := *g
+	n.Files = slices.Clone(g.Files)
+	n.Warnings = slices.Clone(g.Warnings)
+	n.Candidates = slices.Clone(g.Candidates)
+	n.History = slices.Clone(g.History)
+	n.Selected = maps.Clone(g.Selected)
+	n.Lookups = maps.Clone(g.Lookups)
+	if g.Hashes != nil {
+		h := *g.Hashes
+		n.Hashes = &h
+	}
+	return &n
+}
+
+// Set is a reusable list of games and whole systems.
+type Set struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Systems  []string `json:"systems,omitempty"`
+	Games    []string `json:"games,omitempty"`
+	Excluded []string `json:"excluded,omitempty"` // removed from a whole system
+}
+
+// Device is an export target.
+type Device struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Path    string   `json:"path"`
+	Preset  string   `json:"preset"`
+	ArtKind string   `json:"art_kind"`
+	Sets    []string `json:"sets,omitempty"`
+	CardID  string   `json:"card_id,omitempty"`
+}
+
+type Settings struct {
+	Theme string `json:"theme,omitempty"`
+}
