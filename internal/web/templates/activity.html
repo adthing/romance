@@ -1,10 +1,12 @@
 {{define "content"}}<h1>Activity</h1>{{template "jobs" .}}{{end}}
 {{define "jobs"}}<div id="jobs" {{if .Active}}hx-get="/activity/list" hx-trigger="every 1s" hx-swap="outerHTML"{{end}}>
 {{range .Jobs}}<section class="panel job job-{{.State}}">
-  <h2>{{.Title}} <span class="tag{{if eq .State "failed"}} tag-warn{{end}}">{{.State}}</span></h2>
-  {{if .Active}}<progress max="100" value="{{.Percent}}">{{.Percent}}%</progress><p class="muted path">{{.Current}}</p>
+  <h2>{{.Title}} <span class="tag{{if eq .State "failed"}} tag-stop{{end}}">{{.State}}</span></h2>
+  {{if .Active}}<progress max="100" value="{{.Percent}}">{{.Percent}}%</progress>
+  <p><strong>{{.Percent}}%</strong>{{with amount .}} <span class="muted">{{.}}</span>{{end}}</p><p class="muted path">{{.Current}}</p>
   <form method="post" action="/activity/{{.ID}}/stop"><button>Stop</button></form>{{end}}
-  {{with .Message}}<p>{{.}}</p>{{end}}
+  {{with .Message}}<p>{{sentence .}}</p>{{end}}
+  {{if needsKeys .}}<p><a href="/settings">Check your keys in Settings</a>, then find artwork again.</p>{{end}}
   {{with .Review}}<p>{{plural . "game has" "games have"}} new choices. What you already had was kept. <a href="/?show=review">See new choices</a> or <a href="/covers">compare covers</a>.</p>{{end}}
   {{if .Problems}}<details {{if not .Active}}open{{end}}><summary>{{plural (len .Problems) "note" "notes"}}</summary><ul class="ops">{{range .Problems}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
 </section>{{else}}<p class="muted">Scans, scraping and exports appear here.</p>{{end}}

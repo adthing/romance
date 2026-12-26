@@ -159,7 +159,7 @@ func TestCompareCovers(t *testing.T) {
 	os.WriteFile(s.St.ArtDir()+"/us.png", pic.Bytes(), 0o644)
 	for _, p := range []string{"/covers?system=gb", "/games/" + g.ID} {
 		b := do(h, "GET", p, nil).Body.String()
-		if want := fmt.Sprintf("30 × 40 · %d B", pic.Len()); strings.Count(b, want) != 1 {
+		if want := fmt.Sprintf("30 × 40, %d B", pic.Len()); strings.Count(b, want) != 1 {
 			t.Errorf("%s is missing %q:\n%s", p, want, b)
 		}
 	}
@@ -197,11 +197,14 @@ func TestFormsKeepWhatWasTyped(t *testing.T) {
 	}
 	for _, to := range []string{"/devices", "/devices/" + d.ID} {
 		b := follow(to, bad)
-		for _, want := range []string{`value="My &lt;Brick&gt;"`, `value="not/full"`, `value="esde" selected`, `value="` + store.Logo + `" selected`} {
+		for _, want := range []string{`value="My &lt;Brick&gt;"`, `value="not/full"`, `id="path-error"`, `value="esde" selected`, `value="` + store.Logo + `" selected`} {
 			if !strings.Contains(b, want) {
 				t.Errorf("%s lost %s", to, want)
 			}
 		}
+	}
+	if b := follow("/devices", bad); strings.Contains(b, `class="notice notice-error"`) {
+		t.Error("the error is shown twice")
 	}
 	if d, _ := s.St.Device(d.ID); d.Name != "Saved" {
 		t.Error("the device changed:", d.Name)
@@ -227,6 +230,37 @@ func TestBlocks(t *testing.T) {
 	}
 	if blocks(-1, -1, 5, 0) != nil {
 		t.Error("the size of the card isn't known")
+	}
+}
+
+func TestJobWords(t *testing.T) {
+	j := jobs.Status{Key: "export:/card", Done: 512, Total: 2048}
+	if a := jobAmount(j); a != "512.0 MB of 2.0 GB" {
+		t.Error(a)
+	}
+	j = jobs.Status{Key: "batch:1", Done: 3, Total: 9, Problems: []string{"Donkey Kong: no answer"}}
+	if a := jobAmount(j); a != "3 of 9 games" || needsKeys(j) {
+		t.Error(a, needsKeys(j))
+	}
+	for _, p := range []string{"IGDB, A: source unavailable: Twitch rejected the IGDB client ID or secret", "ScreenScraper refused access. Check your account in Settings"} {
+		if !needsKeys(jobs.Status{Key: "batch:1", Problems: []string{p}}) {
+			t.Error("should point to Settings:", p)
+		}
+	}
+	if sentence("élan") != "Élan" || sentence("romance is busy") != "romance is busy" || sentence("") != "" {
+		t.Error("sentence")
+	}
+}
+
+func TestMissingFiles(t *testing.T) {
+	s, h := newServer(t)
+	page := func() string { return do(h, "GET", "/?show=missing", nil).Body.String() }
+	if !strings.Contains(page(), "No files are missing") {
+		t.Error("nothing is missing yet")
+	}
+	s.St.UpdateGame(s.St.Games()[0].ID, func(g *store.Game) error { g.Missing = true; return nil })
+	if b := page(); !strings.Contains(b, "Your choices are kept") || strings.Contains(b, `value="scrape`) || strings.Contains(b, `name="game"`) {
+		t.Error("missing files can't be scraped or exported")
 	}
 }
 

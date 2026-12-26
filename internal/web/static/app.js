@@ -78,7 +78,7 @@ async function describe(img) {
   const r = await fetch(img.src, { method: "HEAD" }).catch(() => null);
   const n = r?.ok ? Number(r.headers.get("Content-Length")) : 0;
   const size = n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n >= 1 << 10 ? (n >> 10) + " KB" : n + " B";
-  info.textContent = `${img.naturalWidth} × ${img.naturalHeight}` + (n ? ` · ${size}` : "");
+  info.textContent = `${img.naturalWidth} × ${img.naturalHeight}` + (n ? `, ${size}` : "");
 }
 document.addEventListener("load", (e) => { if (e.target.tagName === "IMG") describe(e.target); }, true);
 document.querySelectorAll(".option img").forEach((img) => { if (img.complete) describe(img); });

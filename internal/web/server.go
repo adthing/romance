@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"romance/internal/artwork"
 	"romance/internal/config"
@@ -65,7 +67,16 @@ func (s *Server) imageInfo(c store.Candidate) string {
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("%d × %d · %s", w, h, size(n))
+	return fmt.Sprintf("%d × %d, %s", w, h, size(n))
+}
+
+// sentence starts an error with a capital, unless it begins with our own name.
+func sentence(s string) string {
+	if s == "" || strings.HasPrefix(s, "romance") {
+		return s
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
 }
 
 func plural(n int, one, many string) string {
@@ -96,8 +107,8 @@ func (s *Server) load() {
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
-		"blocks": blocks,
-		"first":  func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
+		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence,
+		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
 	}
 	s.pages = map[string]*template.Template{}
 	files, _ := fs.Glob(assets, "templates/*.html")
@@ -129,7 +140,10 @@ type page struct {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name, title string, data any) {
-	p := page{Title: title, Nav: name, Theme: s.St.Settings().Theme, Notice: r.URL.Query().Get("ok"), Error: r.URL.Query().Get("error"), Data: data}
+	p := page{Title: title, Nav: name, Theme: s.St.Settings().Theme, Notice: r.URL.Query().Get("ok"), Error: sentence(r.URL.Query().Get("error")), Data: data}
+	if wrong(r) != nil {
+		p.Error = "" // the form shows it
+	}
 	for _, j := range s.Jobs.List() {
 		if j.Active() {
 			p.Active++

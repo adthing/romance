@@ -34,6 +34,9 @@ var presets = []Preset{
 	{ID: "cocoon", Name: "Cocoon", Note: "Same files as ES-DE; link the ES-DE folder in Cocoon's settings", romDir: "ROMs", esde: true, Untested: true},
 }
 
+// AllArt reports whether every kind of artwork is exported, not just one.
+func (p Preset) AllArt() bool { return p.esde }
+
 func Presets() []Preset { return presets }
 
 func GetPreset(id string) (Preset, bool) {

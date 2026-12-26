@@ -8,7 +8,7 @@
 {{with .KeysProblem}}<p class="notice notice-error">Keys can't be changed: {{.}}</p>{{end}}
 {{if not .Local}}<p class="notice notice-warn">romance is open to your network without a login or encryption. Anyone who can reach it can use or replace your keys, but this page never shows them.</p>{{end}}
 <ul class="sources">{{range .Sources}}<li>{{$ready := not .Ready}}{{with .Keys}}<details {{if eq .ID $.Open}}open{{end}}>
-<summary><span>{{.Name}}</span> {{if $ready}}<span class="muted">Ready</span>{{else}}<span class="tag tag-warn">Needs keys</span>{{end}}</summary>
+<summary><span>{{.Name}}</span> {{if $ready}}<span class="muted">Ready</span>{{else if .Any}}<span class="tag tag-warn">Needs another key</span>{{else}}<span class="muted">Optional, needs keys</span>{{end}}</summary>
 <form method="post" action="/settings/keys/{{.ID}}" autocomplete="off">
 <p class="muted">{{.Help}} <a href="{{.Link}}" target="_blank" rel="noreferrer">Open the site</a></p>
 {{range .Fields}}<label class="field"><span>{{.Label}}{{if .Saved}} <span class="tag">Saved</span>{{end}}</span> <input name="{{.Name}}" type="{{if .Secret}}password{{else}}text{{end}}" autocomplete="{{if .Secret}}new-password{{else}}off{{end}}" spellcheck="false" {{if .Saved}}placeholder="Leave empty to keep"{{end}}></label>
