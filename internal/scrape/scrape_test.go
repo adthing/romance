@@ -376,3 +376,30 @@ func TestScreenScraper(t *testing.T) {
 		t.Error("stopf")
 	}
 }
+
+func TestScreenScraperRejected(t *testing.T) {
+	w := newWorld(t, game("ee01", "gb", "Tetris (U).gb"))
+	var body string
+	base := serve(t, func(rw http.ResponseWriter, r *http.Request) {
+		rw.WriteHeader(403)
+		fmt.Fprint(rw, body)
+	})
+	s := newScreenScraper(config.ScreenScraper{DevID: "DEV", DevPassword: "DEVPASS", User: "USER", Password: "USERPASS"})
+	s.api = base
+	fast(s.c)
+	for _, c := range []struct{ body, want string }{
+		{"Erreur de login : Vérifier vos identifiants développeur !  ", "rejected the developer credentials"},
+		{"Erreur de login : V\xe9rifier vos identifiants d\xe9veloppeur !", "rejected the developer credentials"},
+		{"Erreur de login : Vérifier les identifiants utilisateurs !", "rejected your account"},
+		{"<html>Forbidden DEVPASS</html>", "refused access"},
+	} {
+		body = c.body
+		_, search := s.Search(context.Background(), w.m.query(w.get("ee01"), ""))
+		_, image := s.Image(context.Background(), store.Candidate{URL: base + "media.php"})
+		for _, err := range []error{search, image} {
+			if !errors.Is(err, ErrStop) || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "DEVPASS") {
+				t.Errorf("%q: %v", c.body, err)
+			}
+		}
+	}
+}

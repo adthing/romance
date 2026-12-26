@@ -120,7 +120,7 @@ func (s *screenScraper) call(ctx context.Context, endpoint string, v url.Values)
 		case 401, 423:
 			return nil, stopf("ScreenScraper is closed or overloaded right now")
 		case 403:
-			return nil, stopf("ScreenScraper rejected the developer credentials")
+			return nil, rejected(b)
 		case 426:
 			return nil, stopf("ScreenScraper has blocked this version of romance")
 		case 430, 431:
@@ -139,6 +139,18 @@ func (s *screenScraper) call(ctx context.Context, endpoint string, v url.Values)
 			return nil, fmt.Errorf("ScreenScraper answered with error %d", code)
 		}
 	}
+}
+
+// rejected explains a 403. ScreenScraper uses it for both logins, and only its
+// message says which one is wrong. The message itself is never shown.
+func rejected(body []byte) error {
+	switch msg := strings.ToLower(string(body)); {
+	case strings.Contains(msg, "utilisateur"):
+		return stopf("ScreenScraper rejected your account. Check your username and password in Settings")
+	case strings.Contains(msg, "veloppeur"): // leaves out the é, whatever its encoding
+		return stopf("ScreenScraper rejected the developer credentials. Check the developer ID and developer password in Settings")
+	}
+	return stopf("ScreenScraper refused access. Check the developer credentials and your account in Settings")
 }
 
 func (s *screenScraper) Search(ctx context.Context, q Query) (Result, error) {
@@ -325,6 +337,8 @@ func (s *screenScraper) Image(ctx context.Context, c store.Candidate) ([]byte, e
 	switch code {
 	case http.StatusOK:
 		return b, nil
+	case 403:
+		return nil, rejected(b)
 	case 429, 430, 431:
 		return nil, stopf("ScreenScraper's limit is reached. Try again later")
 	}
