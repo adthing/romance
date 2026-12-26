@@ -53,6 +53,38 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
   (https://nextui.loveretro.games/customizing/custom-categories/). romance
   doesn't write these. Never use this word for a set.
 
+## Design
+
+The look borrows from the GameCube: an indigo shell, square tiles and memory
+card blocks. Follow these rules when you add or change a page.
+
+- **Colours mean something**, as on the controller. Use the variables in
+  `app.css`, never a new colour:
+  - `--go`, green like A: the page's one main action (`.primary`), and what an
+    export will add. At most one `.primary` per page.
+  - `--stop`, red like B: deleting, failing, or not fitting.
+  - `--new`, yellow like the C stick: something new to look at. `--warn-bg` is for
+    warnings. Something optional that isn't set up is not a warning.
+  - `--accent`, indigo: links, and what is selected or in use.
+  - Everything else is neutral.
+- **The block meter is the one showpiece.** Use it only for space on a card, with
+  real numbers and the same numbers in text beside it. Keep other pages quiet.
+- **Content first.** What people came for goes above forms and settings. Fold
+  "add" forms once there is something to list, and open them after an error.
+- **Lists of things are rows** (`.set-row`): name and facts on the left, the next
+  step on the right. The whole row opens the item.
+- **Controls sit where they act** and never cover the content. Changing state
+  shouldn't move what is below. Put choices with notes on one line each, in columns.
+- **Titles** show the name, with tags such as "(USA)" muted. Use short system names
+  on cards (`short`), full ones elsewhere.
+- **Say which one.** Mark the new, wrong or missing item itself, not only the page.
+- **Errors** keep what was typed, name the problem and say how to fix it.
+- No gradients, decorative shadows, all-caps labels, looping animation, downloaded
+  fonts, or Nintendo logos and artwork.
+- Text needs a contrast of 4.5:1, and outlines of controls (`--edge`) 3:1.
+- Before you finish, look at the page in light, dark and at phone width (450px),
+  with long names, nothing to show, an error, and without JavaScript.
+
 ## Easy to get wrong
 
 - Values from the store are shared: don't modify them. Use `UpdateGame` and

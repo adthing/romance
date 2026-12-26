@@ -20,20 +20,20 @@
   </div>
 </div>
 
-{{if $g.Review}}<form class="notice notice-new" method="post" action="/games/{{$g.ID}}/reviewed">There are new choices below. <button>Keep my current choices</button></form>{{end}}
+{{if $g.Review}}<form class="notice notice-new" method="post" action="/games/{{$g.ID}}/reviewed"><span>{{if .Fresh}}{{plural .Fresh "new choice" "new choices"}} below, marked <span class="tag tag-new">New</span>{{else}}There are new choices below.{{end}}</span> <button>Keep my current choices</button></form>{{end}}
 
 {{range .Kinds}}{{$k := .}}
 <section id="{{.Kind}}" class="picker">
   <h2>{{kind .Kind}} <small class="muted">{{len .Candidates}}</small></h2>
   {{if eq .Kind "meta"}}
   <ul class="texts">{{range .Candidates}}<li {{if and $k.Selected (eq .ID $k.Selected.ID)}}class="selected"{{end}}>
-    <strong>{{.Title}}</strong> <span class="muted">{{source .Source}}{{with .Meta.Released}} · {{.}}{{end}}</span>
+    {{if $g.IsNew .}}<span class="tag tag-new">New</span> {{end}}<strong>{{.Title}}</strong> <span class="muted">{{source .Source}}{{with .Meta.Released}} · {{.}}{{end}}</span>
     <p class="clamp">{{.Meta.Description}}</p>
     {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}</li>
   {{end}}</ul>
   {{else}}
   <ul class="options">{{range .Candidates}}<li class="option{{if and $k.Selected (eq .ID $k.Selected.ID)}} selected{{end}}">
-    <img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
+    {{if $g.IsNew .}}<span class="tag tag-new">New</span>{{end}}<img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
     <span class="option-title" title="{{.Title}}">{{.Title}}</span>
     <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
     <span class="muted" data-info>{{imageInfo .}}</span>

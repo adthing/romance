@@ -5,11 +5,11 @@
   {{template "card" dict "Blocks" (blocks .P.Total .P.Free .P.Bytes .P.Freed)}}
   <dl class="totals">
     <div><dt>Selected</dt><dd>{{plural .P.Games "game" "games"}}</dd></div>
-    <div class="is-new"><dt>To copy</dt><dd>{{size .P.Bytes}}</dd></div>
+    <div class="{{if .P.Fits}}is-new{{else}}is-over{{end}}"><dt>To copy</dt><dd>{{size .P.Bytes}}</dd></div>
     <div><dt>Free now</dt><dd>{{size .P.Free}}</dd></div>
     <div><dt>Already up to date</dt><dd>{{plural .Same "file" "files"}}</dd></div>
   </dl>
-{{if not .P.Fits}}<p class="notice notice-error">There isn't enough space on the card. Take some games out of its sets, or free some space.</p><a class="button" href="/devices/{{.D.ID}}">Back</a>
+{{if not .P.Fits}}<p class="notice notice-error">This is {{size .P.Over}} too much for the card. Take some games out of its sets, or free some space.</p><a class="button" href="/devices/{{.D.ID}}">Back</a>
 {{else if .P.Changes}}<form class="actions" method="post" action="/devices/{{.D.ID}}/export"><input type="hidden" name="token" value="{{.P.Token}}"><button class="primary">Export {{plural .P.Changes "change" "changes"}}</button> <a class="button" href="/devices/{{.D.ID}}">Cancel</a></form>
 {{else}}<p>Nothing to do. <a href="/devices/{{.D.ID}}">Back</a></p>{{end}}
 </section>
