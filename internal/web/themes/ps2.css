@@ -1,17 +1,17 @@
-/* Built-in theme: PS2. Deep blue, rounded panels and a bright blue highlight,
-   like the home menu of a PlayStation 2. Variables are listed in the README. */
+/* Built-in theme: PS2. The memory card browser: blue lights in the dark, thin
+   lettering, pale yellow names, saves that turn towards you. */
 :root {
   color-scheme: dark;
-  --bg: #070b1c;
-  --surface: #101a3a;
-  --text: #eef3ff;
-  --muted: #a9b8e0;
-  --line: #26356a;
+  --bg: #02030c;
+  --surface: #080e2a;
+  --text: #dde4f5;
+  --muted: #a3b1d8;
+  --line: #2c3a70;
   --edge: #6f85c8;
-  --accent: #7fc4ff;
+  --accent: #8fb8ff;
   --accent-text: #061227;
-  --shell: #13286a;
-  --shell-text: #f4f8ff;
+  --shell: #0b1233;
+  --shell-text: #eef3ff;
   --go: #35d48f;
   --go-text: #04170f;
   --stop: #ff7d8f;
@@ -19,12 +19,45 @@
   --new-text: #241d00;
   --warn-bg: #3f3412;
   --error-bg: #441a2e;
-  --radius: 12px;
+  --radius: 4px;
   --cover: 150px;
-  --font: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+  --font: "Segoe UI", "Helvetica Neue", "Trebuchet MS", sans-serif;
+  --title: #ffe9a0;
 }
-.topbar { border-bottom: 1px solid var(--accent); }
-.brand { font-weight: 700; }
-.cover { border-color: var(--edge); }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 72%, rgb(80 150 255 / .3), transparent 9%),
+    radial-gradient(circle at 84% 24%, rgb(120 110 255 / .3), transparent 12%),
+    radial-gradient(circle at 62% 84%, rgb(60 220 255 / .2), transparent 7%),
+    radial-gradient(circle at 42% 18%, rgb(150 190 255 / .28), transparent 5%),
+    radial-gradient(ellipse at 50% 110%, #1b3a9c, transparent 65%),
+    linear-gradient(#02030c, #070f38);
+}
+body { text-shadow: 0 1px 3px #000; }
+.primary, .nav a[aria-current], .chip[aria-pressed=true], .badge, .tag-new { text-shadow: none; }
+
+.topbar { background: linear-gradient(#0e1740, #050818); border-bottom: 1px solid rgb(143 184 255 / .5); }
+.brand { font-weight: 300; font-size: 1.7rem; letter-spacing: .16em; }
+.nav a[aria-current] { box-shadow: 0 0 16px rgb(100 160 255 / .8); }
+h1 { font-weight: 300; font-size: 2rem; letter-spacing: .04em; color: var(--title); }
+h2 { font-weight: 400; letter-spacing: .04em; color: var(--title); }
+
+.panel, .option, .texts li { background: rgb(10 18 56 / .75); }
+.listbar { margin: -.6rem -.6rem .6rem; padding: .6rem; background: rgb(10 18 56 / .9); border: 1px solid var(--line); border-radius: var(--radius); }
+.primary { box-shadow: 0 0 18px rgb(53 212 143 / .45); }
+
+.card { padding: 10px; background: rgb(10 18 56 / .6); border: 1px solid transparent; border-radius: var(--radius); text-align: center; transition: box-shadow .35s; }
+.card-meta { justify-content: center; }
+.card-title { color: var(--title); font-weight: 400; }
+.cover { background: radial-gradient(circle at 50% 35%, #25377f, #0a123a 75%); border-color: var(--line); transition: transform .35s; }
+.cover-tags { top: 16px; left: 16px; }
+.card:hover, .card:focus-within { border-color: var(--accent); box-shadow: 0 0 30px rgb(100 160 255 / .55), inset 0 0 30px rgb(100 160 255 / .25); }
+.card:hover .cover, .card:focus-within .cover { transform: perspective(700px) rotateY(-14deg) scale(1.02); }
+.card:has(input:checked) { border-color: var(--accent); background: rgb(58 95 196 / .45); }
+.card:has(input:checked) :is(.card-meta, .card-info, .tags) { color: var(--text); }
+.set-row:hover, .selected { box-shadow: 0 0 26px rgb(100 160 255 / .55); }
 .blocks i { border-radius: 4px; }
-.selected { box-shadow: 0 0 0 2px var(--accent); }
+.blocks .used, .blocks .new { box-shadow: 0 0 8px rgb(100 160 255 / .7); }
+.blocks .new { box-shadow: 0 0 8px var(--go); }
+@media (prefers-reduced-motion: reduce) { .card, .cover { transition: none; } }

@@ -17,6 +17,6 @@
 {{end}}</ul></section>
 <form class="panel" method="post" action="/settings"><h2>Theme</h2>
 <label class="field">Style <select name="theme"><option value="">GameCube</option>{{range .Themes}}<option value="{{.File}}" {{if eq .File $.Theme}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-<p class="muted">PS1, PS2, Xbox and Wii are built in. Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>; a file with the same name as a built-in one replaces it. The README lists the variables and class names you can use.</p>
+<p class="muted">GameCube, PS1, PS2, Xbox and Wii are built in. Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>; a file called <code>ps1.css</code>, <code>ps2.css</code>, <code>xbox.css</code> or <code>wii.css</code> replaces that built-in style. The README lists the variables and class names you can use.</p>
 <button>Save</button></form>
 {{end}}

@@ -1,20 +1,20 @@
-/* Built-in theme: PS1. Dark grey and navy, square corners, plain sans-serif,
-   like a memory card manager. Variables are listed in the README. */
+/* Built-in theme: PS1. The grey console and its memory card screen: blue to
+   violet backdrop, bevelled plates, hard drop shadows. */
 :root {
   color-scheme: dark;
-  --bg: #14171f;
-  --surface: #222735;
-  --text: #e8ebf3;
-  --muted: #aab2c8;
-  --line: #3a4155;
-  --edge: #7d88a6;
-  --accent: #9cc3ff;
+  --bg: #15113a;
+  --surface: #262452;
+  --text: #f1f1fa;
+  --muted: #c2c2e0;
+  --line: #55548c;
+  --edge: #9593c4;
+  --accent: #a9ceff;
   --accent-text: #0a1426;
-  --shell: #2c3a66;
-  --shell-text: #ffffff;
+  --shell: #c3c4ca;
+  --shell-text: #1c1d26;
   --go: #3cc98a;
   --go-text: #03170d;
-  --stop: #ff7b87;
+  --stop: #ff8b95;
   --new: #ffd23f;
   --new-text: #2b2200;
   --warn-bg: #4a3d12;
@@ -22,10 +22,44 @@
   --radius: 0px;
   --cover: 150px;
   --font: Verdana, Geneva, "Trebuchet MS", sans-serif;
+  /* Light from the top left, for raised and sunken plates */
+  --raised: #a5a3d6 #14122e #14122e #a5a3d6;
+  --sunken: #14122e #a5a3d6 #a5a3d6 #14122e;
 }
-button, .button, input, select, .primary, .danger, .chip, .tag, .nav a, .nav a[aria-current] { border-radius: 0; }
-.topbar { border-bottom: 3px solid var(--edge); }
-.brand { letter-spacing: .04em; }
-.blocks i { border-radius: 0; }
-.panel, .notice, .option, .texts li, .cover { border-width: 2px; }
-.card > a:hover .cover, .card:has(input:checked) .cover { outline-width: 3px; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(165deg, #1d2a8c, #3b1c6e 45%, #12081f);
+}
+body { text-shadow: 2px 2px 0 rgb(0 0 0 / .6); }
+.topbar, .nav a, .primary, button, .button, .chip, .badge, .tag-new { text-shadow: none; }
+.topbar { background: linear-gradient(#dcdde2, #b4b5bd); border-bottom: 4px solid #6c6d78; }
+.brand { font-size: 1.5rem; font-style: italic; letter-spacing: .02em; }
+.nav a, .nav a[aria-current] { border-radius: 0; }
+h1 { font-size: 1.7rem; }
+
+.panel, .notice, .option, .texts li { border: 3px solid; border-color: var(--raised); background-color: var(--surface); }
+.notice-new { border: 3px solid var(--new); }
+.notice-warn { background: var(--warn-bg); }
+.notice-error { background: var(--error-bg); }
+.listbar { margin: -.6rem -.6rem .6rem; padding: .6rem; background: var(--surface); border: 3px solid; border-color: var(--raised); }
+
+/* Grey plastic buttons */
+button, .button, input, select, .primary, .danger, .chip, .tag { border-radius: 0; }
+button:not([class]), .button:not(.primary):not(.danger) { background: linear-gradient(#e4e5ea, #b4b5bd); color: #16181f; border: 3px solid; border-color: #fff #55565f #55565f #fff; }
+button:active, .button:active { border-style: inset; }
+button:hover, .button:hover { outline: 2px solid var(--accent); }
+.primary { border: 3px solid; border-color: #b9ffdd #14603f #14603f #b9ffdd; }
+
+/* Save slots */
+.card { padding: 8px; background: var(--surface); border: 3px solid; border-color: var(--raised); }
+.cover { border: 3px solid; border-color: var(--sunken); background: #16142f; }
+.cover-tags { top: 16px; left: 16px; }
+.card > a:hover .cover, .card:has(input:checked) .cover { outline: 0; }
+.card:hover, .card:focus-within { background: #46449a; }
+.card:has(input:checked) { border-color: var(--accent); background: #46449a; }
+.card:hover :is(.card-meta, .card-info, .tags), .card:focus-within :is(.card-meta, .card-info, .tags), .card:has(input:checked) :is(.card-meta, .card-info, .tags) { color: var(--text); }
+.set-row:hover { background: #46449a; outline: 0; }
+.blocks { gap: 3px; }
+.blocks i { border: 2px solid; border-color: var(--sunken); }
+.blocks .used { background: var(--accent); border-color: #e4f0ff #4a6fa8 #4a6fa8 #e4f0ff; }
+.blocks .new { border-color: #b9ffdd #14603f #14603f #b9ffdd; }

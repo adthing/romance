@@ -80,7 +80,8 @@ card blocks. Follow these rules when you add or change a page.
 - **Say which one.** Mark the new, wrong or missing item itself, not only the page.
 - **Errors** keep what was typed, name the problem and say how to fix it.
 - No gradients, decorative shadows, all-caps labels, looping animation, downloaded
-  fonts, or Nintendo logos and artwork.
+  fonts, or Nintendo logos and artwork. The built-in console themes may use
+  gradients, shadows and capitals to look the part; the rest still applies to them.
 - Text needs a contrast of 4.5:1, and outlines of controls (`--edge`) 3:1.
 - The built-in themes (`internal/web/themes`) override these variables, so check
   them too when you add a variable or change what a colour marks.
