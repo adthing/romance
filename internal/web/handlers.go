@@ -308,7 +308,8 @@ func compareCovers(g *store.Game, region string) (coverRow, bool) {
 	return row, true
 }
 
-// covers shows the covers in use next to those from one region.
+// covers shows the covers in use next to the others, from every region unless
+// one is chosen.
 func (s *Server) covers(w http.ResponseWriter, r *http.Request) {
 	system, region := r.FormValue("system"), r.FormValue("region")
 	gs := s.match(filter{System: system})
@@ -323,7 +324,7 @@ func (s *Server) covers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if region != allRegions && !slices.ContainsFunc(scrape.AllRegions, func(x scrape.Region) bool { return x.Code == region }) {
-		region = scrape.AllRegions[0].Code
+		region = allRegions
 	}
 	// Keep the chosen region listed even when nothing was found for it.
 	regions := []scrape.Region{{Code: allRegions, Name: "All"}}
