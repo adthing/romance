@@ -12,4 +12,5 @@
   {{if or .State.OK .State.Setup}}{{template "card" dict "Blocks" (blocks .State.Total .State.Free 0 0)}}{{end}}
   <span class="row-end"><span class="tag{{if .State.Problem}} tag-warn{{end}}">{{if .State.OK}}Ready{{else if .State.Setup}}Needs setup{{else}}Not available{{end}}</span>{{if .State.OK}} <a class="button" href="/devices/{{.ID}}/preview">Preview export</a>{{else if .State.Setup}} <a class="button" href="/devices/{{.ID}}">Set up</a>{{end}}</span>
 </li>{{end}}</ul>{{end}}
+<p class="muted">Is your frontend missing from the list? <a href="/frontends">Design your own</a>.</p>
 {{end}}

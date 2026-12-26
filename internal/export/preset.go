@@ -1,7 +1,9 @@
 package export
 
 import (
+	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"romance/internal/store"
@@ -12,13 +14,15 @@ import (
 type Preset struct {
 	ID, Name, Note string
 	Untested       bool
+	Problem        string // why it can't be used, if it can't
 
 	romDir   string
 	tagged   bool // folders are named "Name (TAG)"
 	artWidth int  // resize to this width, 0 to keep the size
 	png      bool // artwork must be PNG
 	art      func(g *store.Game, folder, sub string) string
-	esde     bool // write gamelist.xml and downloaded_media
+	esde     bool    // write gamelist.xml and downloaded_media
+	layout   *Layout // set for the user's own frontends, which don't use art
 }
 
 var presets = []Preset{
@@ -37,22 +41,39 @@ var presets = []Preset{
 // AllArt reports whether every kind of artwork is exported, not just one.
 func (p Preset) AllArt() bool { return p.esde }
 
-func Presets() []Preset { return presets }
-
-func GetPreset(id string) (Preset, bool) {
-	for _, p := range presets {
-		if p.ID == id {
-			return p, true
+// Presets lists the built-in frontends, then the user's own from dir.
+func Presets(dir string) []Preset {
+	out := slices.Clone(presets)
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		if f, ok := strings.CutSuffix(e.Name(), ".toml"); ok && !e.IsDir() && layoutFile.MatchString(f) {
+			out = append(out, customPreset(dir, f))
 		}
 	}
-	return Preset{}, false
+	return out
+}
+
+// GetPreset finds a frontend. If it can't be used, Problem says why.
+func GetPreset(dir, id string) Preset {
+	for _, p := range presets {
+		if p.ID == id {
+			return p
+		}
+	}
+	if f, ok := strings.CutPrefix(id, customPrefix); ok {
+		return customPreset(dir, f)
+	}
+	return Preset{ID: id, Name: "No frontend", Problem: "choose a frontend for this device"}
 }
 
 var esdeMedia = map[string]string{store.BoxArt: "covers", store.Screenshot: "screenshots", store.TitleShot: "titlescreens", store.Logo: "marquees"}
 
 // folder names the system folder on the card, reusing one with the same tag if
-// the card already has it.
+// the card already has it. It is empty if the frontend has none for this system.
 func (p Preset) folder(g *store.Game, existing []string) string {
+	if p.layout != nil {
+		return p.layout.Systems[g.System]
+	}
 	sys, _ := systems.Get(g.System)
 	if !p.tagged {
 		return sys.ID

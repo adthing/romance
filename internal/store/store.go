@@ -48,7 +48,7 @@ func HashID(parts ...string) string {
 
 func Open(dir string) (*Store, error) {
 	s := &Store{dir: dir, games: map[string]*Game{}, sets: map[string]*Set{}, devices: map[string]*Device{}}
-	for _, d := range []string{"games", "sets", "devices", "art", "themes"} {
+	for _, d := range []string{"games", "sets", "devices", "art", "themes", "frontends"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
 			return nil, err
 		}
@@ -72,6 +72,9 @@ func Open(dir string) (*Store, error) {
 
 func (s *Store) ArtDir() string    { return filepath.Join(s.dir, "art") }
 func (s *Store) ThemesDir() string { return filepath.Join(s.dir, "themes") }
+
+// FrontendsDir holds the export layouts users designed.
+func (s *Store) FrontendsDir() string { return filepath.Join(s.dir, "frontends") }
 
 // loadAll reads every JSON file under dir in parallel. A damaged file is
 // reported and left in place rather than stopping romance.

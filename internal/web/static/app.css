@@ -72,6 +72,12 @@ form:has(option[data-all-art]:checked) .art-kind { display: none; }
 .choices { border: 0; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
 .choices legend { padding: 0; margin-bottom: .3rem; }
 .disabled { color: var(--muted); }
+.field small { max-width: 60ch; }
+/* One folder name for each console. */
+.folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .5rem 2rem; margin-bottom: .75rem; }
+.folders label { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; gap: .1rem .6rem; align-items: center; }
+.folders input { min-width: 0; }
+.folders .field-error { grid-column: 1 / -1; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin: 0 0 1rem; }
 .panel > :first-child, .panel > form > :first-child { margin-top: 0; }
 .panel > :last-child, .panel > form > :last-child { margin-bottom: 0; }
