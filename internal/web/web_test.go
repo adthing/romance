@@ -1,7 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -138,6 +142,18 @@ func TestCompareCovers(t *testing.T) {
 		if b := do(h, "GET", "/covers?system=gb"+q, nil).Body.String(); !strings.Contains(b, `value="all" selected`) {
 			t.Errorf("%q should show all covers", q)
 		}
+	}
+	var pic bytes.Buffer
+	png.Encode(&pic, image.NewGray(image.Rect(0, 0, 30, 40)))
+	os.WriteFile(s.St.ArtDir()+"/us.png", pic.Bytes(), 0o644)
+	for _, p := range []string{"/covers?system=gb", "/games/" + g.ID} {
+		b := do(h, "GET", p, nil).Body.String()
+		if want := fmt.Sprintf("30 × 40 · %d B", pic.Len()); strings.Count(b, want) != 1 {
+			t.Errorf("%s is missing %q:\n%s", p, want, b)
+		}
+	}
+	if w := do(h, "HEAD", "/games/"+g.ID+"/image/us", nil); w.Header().Get("Content-Length") != fmt.Sprint(pic.Len()) {
+		t.Error("the script can't learn the file size:", w.Code, w.Header())
 	}
 	to := "/covers?system=gb&region=jp#g-" + g.ID
 	for _, id := range []string{"jp", "igdb", "mine"} {

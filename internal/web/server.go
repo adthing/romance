@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"romance/internal/artwork"
 	"romance/internal/config"
 	"romance/internal/export"
 	"romance/internal/jobs"
@@ -54,6 +55,18 @@ func size(n int64) string {
 	return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
 }
 
+// imageInfo describes a downloaded image, or returns "" if there is no file yet.
+func (s *Server) imageInfo(c store.Candidate) string {
+	if c.File == "" {
+		return ""
+	}
+	w, h, n, err := artwork.Measure(s.Scrape.ArtPath(c))
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d × %d · %s", w, h, size(n))
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one
@@ -63,7 +76,7 @@ func plural(n int, one, many string) string {
 
 func (s *Server) load() {
 	funcs := template.FuncMap{
-		"size": size, "plural": plural, "system": systems.Name, "kind": store.KindName, "source": s.Scrape.SourceName,
+		"size": size, "plural": plural, "system": systems.Name, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo,
 		"has":   func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":  func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":  dict,

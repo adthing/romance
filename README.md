@@ -40,7 +40,8 @@ Existing artwork is imported as your first choice. A folder with a `.cue` or
 Scraping never replaces a cover you already have. It adds choices to the game's
 page and marks the game "New choices". To see every cover
 side by side, open **Compare covers** above the game list. You can also pick one
-region there, such as Japanese covers.
+region there, such as Japanese covers. Each
+cover shows its size in pixels and its file size, as do the choices on a game's page.
 
 ## Export
 

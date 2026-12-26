@@ -40,6 +40,7 @@
     <img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
     <span class="option-title" title="{{.Title}}">{{.Title}}</span>
     <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
+    <span class="muted" data-info>{{imageInfo .}}</span>
     {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}
   </li>{{else}}<li class="muted">None found yet.</li>{{end}}</ul>
   {{end}}
