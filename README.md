@@ -38,8 +38,9 @@ Existing artwork is imported as your first choice. A folder with a `.cue` or
 ## Compare covers
 
 Scraping never replaces a cover you already have. It adds choices to the game's
-page and marks the game "New choices". To go through one region at a time, such as
-Japanese covers, or see every cover at once, open **Compare covers** above the game list.
+page and marks the game "New choices". To see every cover
+side by side, open **Compare covers** above the game list. You can also pick one
+region there, such as Japanese covers.
 
 ## Export
 

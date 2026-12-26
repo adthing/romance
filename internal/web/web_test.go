@@ -134,6 +134,11 @@ func TestCompareCovers(t *testing.T) {
 	if !strings.Contains(all, `value="all" selected`) || strings.Count(all, "In use") != 1 || !strings.Contains(all, "2 other games have nothing") {
 		t.Errorf("all covers:\n%s", all)
 	}
+	for _, q := range []string{"", "&region=zz"} {
+		if b := do(h, "GET", "/covers?system=gb"+q, nil).Body.String(); !strings.Contains(b, `value="all" selected`) {
+			t.Errorf("%q should show all covers", q)
+		}
+	}
 	to := "/covers?system=gb&region=jp#g-" + g.ID
 	for _, id := range []string{"jp", "igdb", "mine"} {
 		w := do(h, "POST", "/games/"+g.ID+"/select", url.Values{"kind": {store.BoxArt}, "candidate": {id}, "back": {to}})
