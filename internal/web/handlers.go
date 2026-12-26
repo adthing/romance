@@ -755,6 +755,12 @@ func (s *Server) keyForms() ([]keyForm, error) {
 	}, nil
 }
 
+// source is a row on the settings page. Keys is nil if it takes none.
+type source struct {
+	scrape.Scraper
+	Keys *keyForm
+}
+
 func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
 	forms, err := s.keyForms()
 	if err != nil {
@@ -766,6 +772,7 @@ func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
+	again := "/settings?source=" + forms[i].ID // keeps the form open after an error
 	remove := r.PostFormValue("do") == "remove"
 	values := map[string]string{}
 	for _, f := range forms[i].Fields {
@@ -780,12 +787,12 @@ func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(values) == 0 {
-		back(w, r, "/settings", "", errors.New("nothing to save: every field was empty"))
+		back(w, r, again, "", errors.New("nothing to save: every field was empty"))
 		return
 	}
 	c, err := config.SaveKeys(s.Cfg.File, forms[i].ID, values)
 	if err != nil {
-		back(w, r, "/settings", "", err)
+		back(w, r, again, "", err)
 		return
 	}
 	s.Scrape.UseKeys(c)
@@ -809,7 +816,15 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		problem = err.Error()
 	}
-	s.render(w, r, "settings", "Settings", map[string]any{"Keys": forms, "KeysProblem": problem, "Local": s.local(), "Cfg": s.Cfg, "Scrapers": s.Scrape.Scrapers(), "Themes": s.themes(),
+	var sources []source
+	for _, sc := range s.Scrape.Scrapers() {
+		row := source{Scraper: sc}
+		if i := slices.IndexFunc(forms, func(f keyForm) bool { return f.ID == sc.ID() }); i >= 0 {
+			row.Keys = &forms[i]
+		}
+		sources = append(sources, row)
+	}
+	s.render(w, r, "settings", "Settings", map[string]any{"Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Cfg": s.Cfg, "Themes": s.themes(),
 		"Theme": s.St.Settings().Theme, "ThemesDir": s.St.ThemesDir(), "Report": s.Lib.Report()})
 }
 

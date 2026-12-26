@@ -191,6 +191,13 @@ func TestKeys(t *testing.T) {
 	if strings.Contains(b, "MYSECRET") || strings.Contains(b, "NEWID") || !strings.Contains(b, "Leave empty to keep") {
 		t.Error("the page shows a key, or not that one is saved")
 	}
+	if n := strings.Count(b, "<details >"); n != 3 {
+		t.Errorf("%d closed sources with keys, want 3", n)
+	}
+	w = do(h, "POST", "/settings/keys/igdb", url.Values{"client_id": {""}})
+	if b := do(h, "GET", w.Header().Get("Location"), nil).Body.String(); strings.Count(b, "<details open>") != 1 {
+		t.Error("the form with the error should stay open")
+	}
 	do(h, "POST", "/settings/keys/igdb", url.Values{"do": {"remove"}})
 	if igdb.Ready() == "" {
 		t.Error("still ready after removing the keys")
