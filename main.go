@@ -27,15 +27,29 @@ func main() {
 	data := flag.String("data", config.DefaultDataDir(), "folder for romance's own files")
 	lib := flag.String("library", "", "ROM folder (overrides config.toml)")
 	listen := flag.String("listen", "", "address to listen on (overrides config.toml)")
+	socket := flag.String("socket", "", "Unix socket that accepts reload requests (for development)")
+	reload := flag.Bool("reload", false, "restart the romance listening on -socket, then exit")
 	flag.Parse()
 	log.SetFlags(log.Ltime)
-	if err := run(*data, *lib, *listen); err != nil {
+	exe, err := os.Executable() // before a rebuild replaces the file
+	if *reload {
+		err = requestReload(*socket, 30*time.Second)
+		if err == nil {
+			fmt.Println("romance reloaded")
+		}
+	} else if err == nil {
+		err = run(*data, *lib, *listen, *socket)
+		if errors.Is(err, errReload) {
+			err = syscall.Exec(exe, os.Args, os.Environ()) // returns only on failure
+		}
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "romance:", err)
 		os.Exit(1)
 	}
 }
 
-func run(data, lib, listen string) error {
+func run(data, lib, listen, socket string) error {
 	cfg, err := config.Load(data, lib)
 	if err != nil {
 		return err
@@ -64,6 +78,15 @@ func run(data, lib, listen string) error {
 		return err
 	case <-time.After(100 * time.Millisecond):
 	}
+	var reload <-chan struct{} // never ready without -socket
+	if socket != "" {
+		l, c, err := listenReload(socket)
+		if err != nil {
+			return err
+		}
+		defer l.Close()
+		reload = c
+	}
 	log.Printf("romance is at http://%s (settings: %s)", cfg.Listen, cfg.File)
 	if cfg.Library != "" {
 		if err := s.StartScan(); err != nil {
@@ -72,12 +95,15 @@ func run(data, lib, listen string) error {
 	}
 	s.Scrape.Resume(j)
 
+	var result error
 	select {
 	case err := <-failed:
 		if !errors.Is(err, http.ErrServerClosed) {
 			return err
 		}
 	case <-ctx.Done():
+	case <-reload:
+		result = errReload
 	}
 	stop() // a second Ctrl-C quits at once
 	log.Print("stopping")
@@ -85,5 +111,5 @@ func run(data, lib, listen string) error {
 	defer cancel()
 	srv.Shutdown(sctx)
 	j.Shutdown()
-	return nil
+	return result
 }

@@ -2,13 +2,16 @@
 ARGS ?=
 
 .DEFAULT_GOAL := build
-.PHONY: build run test test-short check fmt sdcard clean help
+.PHONY: build run reload test test-short check fmt sdcard clean help
 
 build: ## Build ./romance
 	go build -o romance .
 
 run: build ## Build and start romance
-	./romance $(ARGS)
+	./romance -socket romance.sock $(ARGS)
+
+reload: build ## Rebuild and restart the romance started by make run
+	@./romance -socket romance.sock -reload
 
 test: ## Run every test with the race detector
 	go test -race ./...
