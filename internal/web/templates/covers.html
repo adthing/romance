@@ -13,7 +13,7 @@
   {{range .Covers}}<li class="option{{if eq .ID $row.Used}} selected{{end}}">
     {{if $row.Game.IsNew .}}<span class="tag tag-new">New</span>{{end}}<img src="/games/{{$row.Game.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
     <span class="option-title" title="{{.Title}}">{{.Title}}</span>
-    <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
+    <span class="muted">{{source .Source}}{{with .Region}}, {{.}}{{end}}</span>
     <span class="muted" data-info>{{imageInfo .}}</span>
     {{if eq .ID $row.Used}}<span class="in-use">In use</span>{{else}}<form method="post" action="/games/{{$row.Game.ID}}/select"><input type="hidden" name="kind" value="boxart"><input type="hidden" name="candidate" value="{{.ID}}"><input type="hidden" name="back" value="{{$.Here}}#g-{{$row.Game.ID}}"><button>Use this</button></form>{{end}}
   </li>{{end}}</ul>

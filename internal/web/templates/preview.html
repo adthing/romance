@@ -20,7 +20,7 @@
 <ul class="ops">{{range .Games}}<li><span>{{with .Title}}{{.}}{{else}}Game list{{end}}</span> <span class="muted">{{size .Bytes}}</span>{{range .Ops}}<span class="path muted">{{.Dest}}</span>{{end}}</li>{{end}}</ul></details>{{end}}
 {{if .Hidden}}<p class="muted">{{plural .Hidden "more game isn't" "more games aren't"}} listed.</p>{{end}}
 </section>{{else}}<details class="panel" open>
-<summary>{{.Title}} <span class="count">{{len .Ops}}</span></summary>
+<summary>{{.Title}} <span class="count">{{plural (len .Ops) "file" "files"}}</span></summary>
 {{with .Help}}<p class="muted">{{.}}</p>{{end}}
 <ul class="ops">{{range first 500 .Ops}}<li><span class="path">{{.Dest}}</span> <span class="muted">{{if .Reason}}{{.Reason}}{{else}}{{size .Size}}{{end}}</span></li>{{end}}</ul>
 {{if gt (len .Ops) 500}}<p class="muted">Only the first 500 are shown.</p>{{end}}

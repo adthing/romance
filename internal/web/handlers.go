@@ -562,14 +562,14 @@ func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
 	if failed(r) {
 		c.Name, c.Systems = r.FormValue("name"), r.Form["system"]
 	}
-	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "C": c, "Failed": failed(r)})
+	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "C": c, "Failed": failed(r), "Wrong": wrong(r)})
 }
 
 func fillSet(r *http.Request) func(*store.Set) error {
 	return func(c *store.Set) error {
 		c.Name = strings.TrimSpace(r.FormValue("name"))
 		if c.Name == "" {
-			return errors.New("give the set a name")
+			return fieldError{"name", "give the set a name"}
 		}
 		c.Systems = nil
 		for _, id := range r.Form["system"] {
@@ -598,7 +598,7 @@ func (s *Server) saveSet(r *http.Request, id string) (*store.Set, error) {
 	name := r.FormValue("name")
 	renamed := old == nil || !strings.EqualFold(old.Name, strings.TrimSpace(name))
 	if c := s.setNamed(name); c != nil && renamed {
-		return nil, fmt.Errorf("you already have a set called “%s”; choose another name", c.Name)
+		return nil, fieldError{"name", "you already have a set called “" + c.Name + "”. Choose another name"}
 	}
 	return s.St.UpdateSet(id, fillSet(r))
 }
@@ -607,7 +607,7 @@ func (s *Server) createSet(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	c, err := s.saveSet(r, "")
 	if err != nil {
-		back(w, r, again("/sets", r, "name", "system"), "", err)
+		back(w, r, again("/sets", r, err, "name", "system"), "", err)
 		return
 	}
 	back(w, r, "/sets/"+c.ID, "Set created", nil)
@@ -638,7 +638,7 @@ func (s *Server) set(w http.ResponseWriter, r *http.Request) {
 	if failed(r) {
 		form = &store.Set{Name: r.FormValue("name"), Systems: r.Form["system"]}
 	}
-	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Form": form, "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
+	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Form": form, "Failed": failed(r), "Wrong": wrong(r), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
 		"Excluded": excluded, "Systems": counts, "Page": n, "Pages": pages, "Prev": fmt.Sprintf("?page=%d", n-1), "Next": fmt.Sprintf("?page=%d", n+1)})
 }
 
@@ -647,7 +647,7 @@ func (s *Server) updateSet(w http.ResponseWriter, r *http.Request) {
 	to := "/sets/" + r.PathValue("id")
 	_, err := s.saveSet(r, r.PathValue("id"))
 	if err != nil {
-		to = again(to, r, "name", "system")
+		to = again(to, r, err, "name", "system")
 	}
 	back(w, r, to, "Saved", err)
 }
@@ -682,18 +682,34 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row{d, p, export.Check(s.Cfg, d), len(s.St.GamesIn(d.Sets))})
 	}
 	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": export.Presets(), "Sets": s.St.Sets(),
-		"Form": typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}), "Failed": failed(r), "ArtKinds": store.ArtKinds})
+		"Form": typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}), "Failed": failed(r), "Wrong": wrong(r), "ArtKinds": store.ArtKinds})
 }
 
 // again returns to a form after an error, with what was typed in its address.
-func again(to string, r *http.Request, fields ...string) string {
+func again(to string, r *http.Request, err error, fields ...string) string {
 	v := url.Values{}
+	if e := (fieldError{}); errors.As(err, &e) {
+		v.Set("field", e.field)
+	}
 	for _, f := range fields {
 		if x := r.PostForm[f]; x != nil {
 			v[f] = x
 		}
 	}
 	return to + "?" + v.Encode()
+}
+
+// fieldError is a problem with one field of a form, shown beside it.
+type fieldError struct{ field, msg string }
+
+func (e fieldError) Error() string { return e.msg }
+
+// wrong returns what is wrong with each field, for templates.
+func wrong(r *http.Request) map[string]string {
+	if !failed(r) || r.FormValue("field") == "" {
+		return nil
+	}
+	return map[string]string{r.FormValue("field"): sentence(r.FormValue("error"))}
 }
 
 // failed reports whether this page follows a form that couldn't be saved.
@@ -714,14 +730,14 @@ func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
 	return func(d *store.Device) error {
 		d.Name = strings.TrimSpace(r.FormValue("name"))
 		if d.Name == "" {
-			return errors.New("give the device a name")
+			return fieldError{"name", "give the device a name"}
 		}
 		p := strings.TrimSpace(r.FormValue("path"))
 		if p == "" {
-			return errors.New("enter the folder where the card is mounted")
+			return fieldError{"path", "enter the folder where the card is mounted"}
 		}
 		if p = filepath.Clean(p); !filepath.IsAbs(p) {
-			return errors.New("the path must be a full path, starting with /")
+			return fieldError{"path", "enter a full path, starting with /"}
 		}
 		d.Path = p
 		if _, ok := export.GetPreset(r.FormValue("preset")); !ok {
@@ -740,7 +756,7 @@ func (s *Server) createDevice(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	d, err := s.St.UpdateDevice("", s.fillDevice(r))
 	if err != nil {
-		back(w, r, again("/devices", r, deviceFields...), "", err)
+		back(w, r, again("/devices", r, err, deviceFields...), "", err)
 		return
 	}
 	back(w, r, "/devices/"+d.ID, "Device added", nil)
@@ -753,7 +769,7 @@ func (s *Server) device(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, _ := export.GetPreset(d.Preset)
-	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Form": typed(r, d), "Preset": p, "State": export.Check(s.Cfg, d), "Presets": export.Presets(),
+	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Form": typed(r, d), "Wrong": wrong(r), "Preset": p, "State": export.Check(s.Cfg, d), "Presets": export.Presets(),
 		"Sets": s.St.Sets(), "Count": len(s.St.GamesIn(d.Sets)), "ArtKinds": store.ArtKinds})
 }
 
@@ -762,13 +778,32 @@ func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
 	to := "/devices/" + r.PathValue("id")
 	_, err := s.St.UpdateDevice(r.PathValue("id"), s.fillDevice(r))
 	if err != nil {
-		to = again(to, r, deviceFields...)
+		to = again(to, r, err, deviceFields...)
 	}
 	back(w, r, to, "Saved", err)
 }
 
 func (s *Server) setupDevice(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/devices/"+r.PathValue("id"), "This card is ready", export.Setup(s.Cfg, s.St, r.PathValue("id")))
+}
+
+// jobAmount says how far a job is, in its own unit.
+func jobAmount(j jobs.Status) string {
+	switch {
+	case j.Total == 0:
+		return ""
+	case strings.HasPrefix(j.Key, "export:"): // counted in MB
+		return size(int64(j.Done)<<20) + " of " + size(int64(j.Total)<<20)
+	}
+	return fmt.Sprintf("%d of %s", j.Done, plural(j.Total, "game", "games"))
+}
+
+// How sources word a refused login; see the stopf calls in internal/scrape.
+var aboutKeys = regexp.MustCompile(`\brejected\b|\bin Settings\b`)
+
+// needsKeys reports whether a job had a problem that Settings can fix.
+func needsKeys(j jobs.Status) bool {
+	return strings.HasPrefix(j.Key, "batch:") && (aboutKeys.MatchString(j.Message) || slices.ContainsFunc(j.Problems, aboutKeys.MatchString))
 }
 
 type exportGame struct {
@@ -867,7 +902,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	var secs []section
 	for _, x := range []section{
-		{"Left alone", "romance didn't write these, or can't export them. Sort them out by hand if you want them exported.", export.Conflict, nil, nil, 0},
+		{"Skipped", "romance didn't write these files or can't export them, so it leaves them as they are. To export one, fix what it says beside it.", export.Conflict, nil, nil, 0},
 		{"Remove", "romance exported these earlier and they are no longer selected.", export.Remove, nil, nil, 0},
 		{"Add", "", export.Add, nil, nil, 0}, {"Update", "", export.Update, nil, nil, 0},
 		{"Already on the card", "Identical files that romance didn't put there. It will never delete them.", export.Present, nil, nil, 0},
