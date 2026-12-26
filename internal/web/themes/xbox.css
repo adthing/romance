@@ -1,0 +1,32 @@
+/* Built-in theme: Xbox. Near-black with lime green highlights, like the
+   original Xbox dashboard. Variables are listed in the README. */
+:root {
+  color-scheme: dark;
+  --bg: #050805;
+  --surface: #0e170c;
+  --text: #e6f6d8;
+  --muted: #a7c58e;
+  --line: #2f5520;
+  --edge: #6aa64a;
+  --accent: #b5f25c;
+  --accent-text: #0a1505;
+  --shell: #15290f;
+  --shell-text: #f2ffe2;
+  --go: #3bd16f;
+  --go-text: #04170a;
+  --stop: #ff6b5e;
+  --new: #ffd23f;
+  --new-text: #2b2200;
+  --warn-bg: #3d3a10;
+  --error-bg: #401814;
+  --radius: 6px;
+  --cover: 150px;
+  --font: "Segoe UI", "Trebuchet MS", sans-serif;
+}
+.topbar { border-bottom: 2px solid var(--accent); }
+.brand { letter-spacing: .08em; color: var(--accent); }
+.nav a[aria-current] { color: var(--accent-text); background: var(--accent); }
+.cover { border-radius: 2px; border-color: var(--line); }
+.card > a:hover .cover, .card:has(input:checked) .cover { outline-color: var(--accent); }
+.selected { border-color: var(--accent); }
+.blocks i { border-radius: 2px; }

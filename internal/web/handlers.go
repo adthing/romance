@@ -955,14 +955,30 @@ func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
 
 var themeName = regexp.MustCompile(`^[A-Za-z0-9 _-]+\.css$`)
 
-func (s *Server) themes() (out []string) {
+// themeChoice is one style in the Settings list: File is what is saved.
+type themeChoice struct{ File, Label string }
+
+// builtinThemes ship inside the program (themes/ in this package). A file with
+// the same name in the data folder's themes folder replaces one of them.
+var builtinThemes = []themeChoice{{"ps1.css", "PS1"}, {"ps2.css", "PS2"}, {"xbox.css", "Xbox"}, {"wii.css", "Wii"}}
+
+func (s *Server) themes() []themeChoice {
+	var user []themeChoice
+	have := map[string]bool{}
 	es, _ := os.ReadDir(s.St.ThemesDir())
 	for _, e := range es {
 		if !e.IsDir() && themeName.MatchString(e.Name()) {
-			out = append(out, e.Name())
+			have[e.Name()] = true
+			user = append(user, themeChoice{e.Name(), strings.TrimSuffix(e.Name(), ".css")})
 		}
 	}
-	return
+	var out []themeChoice
+	for _, b := range builtinThemes {
+		if !have[b.File] {
+			out = append(out, b)
+		}
+	}
+	return append(out, user...)
 }
 
 type keyField struct {
@@ -1072,7 +1088,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
 	t := r.FormValue("theme")
-	if t != "" && !slices.Contains(s.themes(), t) {
+	if t != "" && !slices.ContainsFunc(s.themes(), func(c themeChoice) bool { return c.File == t }) {
 		back(w, r, "/settings", "", errors.New("that theme file is gone"))
 		return
 	}
@@ -1086,5 +1102,15 @@ func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, filepath.Join(s.St.ThemesDir(), t))
+	if slices.ContainsFunc(s.themes(), func(c themeChoice) bool { return c.File == t }) {
+		if _, err := os.Stat(filepath.Join(s.St.ThemesDir(), t)); err == nil {
+			http.ServeFile(w, r, filepath.Join(s.St.ThemesDir(), t))
+			return
+		}
+	}
+	if slices.ContainsFunc(builtinThemes, func(c themeChoice) bool { return c.File == t }) {
+		http.ServeFileFS(w, r, assets, "themes/"+t)
+		return
+	}
+	http.NotFound(w, r)
 }
