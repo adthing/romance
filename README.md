@@ -19,8 +19,8 @@ romance keeps its files in `~/.local/share/romance` (change it with `-data`).
 On first run it creates `config.toml` there, where you can set the library
 folder. Restart after editing it.
 
-Add optional ScreenScraper and IGDB keys on the Settings page. They are saved in
-`config.toml`, take effect at once, and are never shown again.
+Add optional ScreenScraper, IGDB and SteamGridDB keys on the Settings page. They are
+saved in `config.toml`, take effect at once, and are never shown again.
 
 There is no login. By default only your own computer can connect; set `listen`
 to open it to your network.
@@ -34,6 +34,22 @@ Both layouts work, with or without a `Roms` folder on top:
 
 Existing artwork is imported as your first choice. A folder with a `.cue` or
 `.m3u` counts as one game.
+
+## Sources
+
+| Source | Finds | Key |
+| --- | --- | --- |
+| Hasheous | Nothing itself: it recognises ROMs by content, so LaunchBox, IGDB and SteamGridDB look up the right game | No |
+| libretro thumbnails | Covers, screenshots, title screens, logos | No |
+| LaunchBox | The same, with regions, and descriptions | No |
+| IGDB | Covers, screenshots, descriptions | Yes |
+| ScreenScraper | Covers, screenshots, title screens, logos, descriptions | Yes |
+| SteamGridDB | Covers and logos made by fans | Yes |
+
+Hasheous is sent hashes of your ROMs, and ScreenScraper also their names and sizes. LaunchBox
+downloads one list of about 110 MB on first use, then once a month if it changed.
+SteamGridDB covers are only chosen for you if Hasheous recognised the game and
+nothing else had a cover.
 
 ## Compare covers
 

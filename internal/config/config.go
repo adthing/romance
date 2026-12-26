@@ -23,6 +23,10 @@ type IGDB struct {
 	ClientSecret string `toml:"client_secret"`
 }
 
+type SteamGridDB struct {
+	APIKey string `toml:"api_key"`
+}
+
 type Config struct {
 	Library       string            `toml:"library"`
 	Listen        string            `toml:"listen"`
@@ -31,6 +35,7 @@ type Config struct {
 	Folders       map[string]string `toml:"folders"`
 	ScreenScraper ScreenScraper     `toml:"screenscraper"`
 	IGDB          IGDB              `toml:"igdb"`
+	SteamGridDB   SteamGridDB       `toml:"steamgriddb"`
 
 	DataDir  string   `toml:"-"`
 	File     string   `toml:"-"`
@@ -68,6 +73,10 @@ password = ""
 [igdb]
 client_id = ""
 client_secret = ""
+
+# Optional: https://www.steamgriddb.com/profile/preferences/api
+[steamgriddb]
+api_key = ""
 `
 
 // DefaultDataDir follows the XDG convention.

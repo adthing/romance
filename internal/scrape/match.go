@@ -42,7 +42,7 @@ func Normalize(name string) string {
 }
 
 var regionNames = map[string][]string{
-	"us": {"u", "us", "usa", "america", "north america"}, "eu": {"e", "eu", "eur", "europe", "european union"},
+	"us": {"u", "us", "usa", "united states", "america", "north america"}, "eu": {"e", "eu", "eur", "europe", "european union"},
 	"jp": {"j", "jp", "japan"}, "wor": {"w", "wor", "world", "ss"}, "uk": {"uk", "united kingdom"},
 	"fr": {"f", "fr", "france"}, "de": {"g", "de", "germany"}, "es": {"s", "sp", "es", "spain"}, "it": {"i", "it", "italy"},
 	"kr": {"k", "kr", "korea"}, "au": {"a", "au", "australia"}, "br": {"b", "br", "brazil"},

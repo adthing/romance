@@ -50,6 +50,13 @@ type Hashes struct {
 	SHA1 string `json:"sha1"`
 }
 
+// Identity is what a ROM was recognised as by its content.
+type Identity struct {
+	Key  string         `json:"key"` // as in Hashes
+	Name string         `json:"name"`
+	IDs  map[string]int `json:"ids,omitempty"` // source ID -> the game's number there
+}
+
 type Meta struct {
 	Title       string  `json:"title,omitempty"`
 	Description string  `json:"description,omitempty"`
@@ -102,6 +109,7 @@ type Game struct {
 	Added    time.Time `json:"added"`
 
 	Hashes     *Hashes           `json:"hashes,omitempty"`
+	Identity   *Identity         `json:"identity,omitempty"`
 	Candidates []Candidate       `json:"candidates,omitempty"`
 	Selected   map[string]string `json:"selected,omitempty"`
 	History    []Selection       `json:"history,omitempty"`
@@ -198,6 +206,11 @@ func (g *Game) Clone() *Game {
 	if g.Hashes != nil {
 		h := *g.Hashes
 		n.Hashes = &h
+	}
+	if g.Identity != nil {
+		i := *g.Identity
+		i.IDs = maps.Clone(i.IDs)
+		n.Identity = &i
 	}
 	return &n
 }

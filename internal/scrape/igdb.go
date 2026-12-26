@@ -118,6 +118,51 @@ const igdbFields = "fields name,summary,first_release_date,rating,cover.image_id
 	"alternative_names.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher," +
 	"game_localizations.name,game_localizations.cover.image_id,game_localizations.region.name;"
 
+// ask sends one query, logging in when needed.
+func (i *igdb) ask(ctx context.Context, body string) ([]igdbGame, error) {
+	var games []igdbGame
+	for attempt := 0; ; attempt++ {
+		token, err := i.login(ctx)
+		if err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequest("POST", i.api, strings.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Client-ID", i.key.Load().ClientID)
+		req.Header.Set("Authorization", "Bearer "+token)
+		code, b, err := i.c.do(ctx, req, 8<<20)
+		if err != nil {
+			return nil, err
+		}
+		if code == http.StatusUnauthorized && attempt == 0 { // expired early
+			i.mu.Lock()
+			i.token = ""
+			i.mu.Unlock()
+			continue
+		}
+		if code == http.StatusUnauthorized || code == http.StatusForbidden {
+			return nil, stopf("IGDB rejected the login")
+		}
+		if code == http.StatusTooManyRequests && attempt < 3 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(time.Duration(attempt+1) * time.Second):
+			}
+			continue
+		}
+		if code != http.StatusOK {
+			return nil, fmt.Errorf("IGDB answered with error %d", code)
+		}
+		if err := decode(b, &games, "IGDB"); err != nil {
+			return nil, err
+		}
+		return games, nil
+	}
+}
+
 func (i *igdb) Search(ctx context.Context, q Query) (Result, error) {
 	var r Result
 	var platforms []string
@@ -135,52 +180,23 @@ func (i *igdb) Search(ctx context.Context, q Query) (Result, error) {
 	if len(platforms) == 0 || strings.TrimSpace(text) == "" {
 		return r, nil
 	}
-	body := fmt.Sprintf("search %q; %s where platforms = (%s); limit 10;", text, igdbFields, strings.Join(platforms, ","))
 	var games []igdbGame
-	for attempt := 0; ; attempt++ {
-		token, err := i.login(ctx)
-		if err != nil {
-			return r, err
-		}
-		req, err := http.NewRequest("POST", i.api, strings.NewReader(body))
-		if err != nil {
-			return r, err
-		}
-		req.Header.Set("Client-ID", i.key.Load().ClientID)
-		req.Header.Set("Authorization", "Bearer "+token)
-		code, b, err := i.c.do(ctx, req, 8<<20)
-		if err != nil {
-			return r, err
-		}
-		if code == http.StatusUnauthorized && attempt == 0 { // expired early
-			i.mu.Lock()
-			i.token = ""
-			i.mu.Unlock()
-			continue
-		}
-		if code == http.StatusUnauthorized || code == http.StatusForbidden {
-			return r, stopf("IGDB rejected the login")
-		}
-		if code == http.StatusTooManyRequests && attempt < 3 {
-			select {
-			case <-ctx.Done():
-				return r, ctx.Err()
-			case <-time.After(time.Duration(attempt+1) * time.Second):
-			}
-			continue
-		}
-		if code != http.StatusOK {
-			return r, fmt.Errorf("IGDB answered with error %d", code)
-		}
-		if err := decode(b, &games, "IGDB"); err != nil {
-			return r, err
-		}
-		break
+	var err error
+	id := q.known(i.ID())
+	if id != 0 {
+		games, err = i.ask(ctx, fmt.Sprintf("%s where id = %d;", igdbFields, id))
+	}
+	if len(games) == 0 && err == nil {
+		id = 0
+		games, err = i.ask(ctx, fmt.Sprintf("search %q; %s where platforms = (%s); limit 10;", text, igdbFields, strings.Join(platforms, ",")))
+	}
+	if err != nil {
+		return r, err
 	}
 
 	want := Normalize(q.Name())
 	same := func(g igdbGame) bool {
-		if Normalize(g.Name) == want {
+		if id != 0 || Normalize(g.Name) == want {
 			return true
 		}
 		return slices.ContainsFunc(g.AltNames, func(n igdbName) bool { return Normalize(n.Name) == want })

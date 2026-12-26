@@ -6,6 +6,7 @@
     <h1>{{$g.Title}}</h1>
     <p class="muted"><a href="/?system={{$g.System}}">{{system $g.System}}</a> · {{size $g.Size}} · {{plural (len $g.Files) "file" "files"}}</p>
     <p class="path">{{$g.Path}}</p>
+    {{with $g.Identity}}<p class="muted">Recognised by Hasheous as {{.Name}}</p>{{end}}
     {{if $g.Missing}}<p class="notice notice-warn">This file is no longer in your library. Your choices are kept in case it comes back.</p>{{end}}
     {{range $g.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
     {{range .Same}}<p class="notice notice-warn">Looks identical to <a href="/games/{{.ID}}">{{.Path}}</a>. Both are exported if both are selected.</p>{{end}}

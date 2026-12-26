@@ -38,7 +38,7 @@
 </nav>{{end}}{{end}}
 
 {{define "scrapers"}}<fieldset class="choices"><legend>Sources</legend>
-{{range .}}{{$why := .Ready}}<label {{if $why}}class="disabled" title="{{$why}}"{{end}}><input type="checkbox" name="scraper" value="{{.ID}}" {{if $why}}disabled{{else}}checked{{end}}> {{.Name}}{{if $why}} <small>not configured</small>{{end}}</label>
+{{range .}}{{$why := .Ready}}<label {{if $why}}class="disabled" title="{{$why}}"{{end}}><input type="checkbox" name="scraper" value="{{.ID}}" {{if $why}}disabled{{else}}checked{{end}}> {{.Name}}{{if $why}} <small>not configured</small>{{else if eq .ID "hasheous"}} <small>recognises ROMs for the others</small>{{else if eq .ID "launchbox"}} <small>110 MB download, monthly</small>{{end}}</label>
 {{end}}</fieldset>{{end}}
 
 {{define "device-fields"}}

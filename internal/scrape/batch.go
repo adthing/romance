@@ -118,12 +118,21 @@ func (m *Manager) runBatch(ctx context.Context, b Batch, h jobs.Handle) error {
 			if !ok || stopped[sid] {
 				continue
 			}
+			if now, ok := m.st.Game(id); ok { // the source before may have changed it
+				g = now
+			}
 			l, had := g.Lookups[sid]
 			if b.skip(l, had) {
 				continue
 			}
 			asked = true
+			if p, ok := s.(interface{ Preparing() string }); ok {
+				if what := p.Preparing(); what != "" {
+					h.Progress(i, len(b.Games), what)
+				}
+			}
 			n, err := m.Run(ctx, s, id, "")
+			h.Progress(i, len(b.Games), g.Title())
 			news += n
 			if err == nil {
 				continue
