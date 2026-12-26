@@ -1102,11 +1102,10 @@ func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
-	if slices.ContainsFunc(s.themes(), func(c themeChoice) bool { return c.File == t }) {
-		if _, err := os.Stat(filepath.Join(s.St.ThemesDir(), t)); err == nil {
-			http.ServeFile(w, r, filepath.Join(s.St.ThemesDir(), t))
-			return
-		}
+	own := filepath.Join(s.St.ThemesDir(), t)
+	if fi, err := os.Stat(own); err == nil && !fi.IsDir() {
+		http.ServeFile(w, r, own)
+		return
 	}
 	if slices.ContainsFunc(builtinThemes, func(c themeChoice) bool { return c.File == t }) {
 		http.ServeFileFS(w, r, assets, "themes/"+t)

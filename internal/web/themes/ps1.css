@@ -24,7 +24,6 @@
   --font: Verdana, Geneva, "Trebuchet MS", sans-serif;
 }
 button, .button, input, select, .primary, .danger, .chip, .tag, .nav a, .nav a[aria-current] { border-radius: 0; }
-.nav a[aria-current] { box-shadow: none; }
 .topbar { border-bottom: 3px solid var(--edge); }
 .brand { letter-spacing: .04em; }
 .blocks i { border-radius: 0; }

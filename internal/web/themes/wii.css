@@ -26,7 +26,7 @@
 .topbar { border-bottom: 3px solid #35c3ec; }
 .brand { color: var(--muted); font-weight: 600; }
 .nav a[aria-current] { background: #35c3ec; color: #04323f; }
-.card > a:hover .cover, .card:has(input:checked) .cover { outline-color: #35c3ec; }
 .cover { border-radius: 14px; }
-.blocks .used { background: #35c3ec; border-color: #35c3ec; }
+/* The darker edge keeps the pale cyan visible on white. */
+.blocks .used { background: #35c3ec; border-color: var(--accent); }
 .blocks i { border-radius: 40%; }
