@@ -385,3 +385,31 @@ func TestOtherSitesAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltinThemes(t *testing.T) {
+	s, h := newServer(t)
+	page := do(h, "GET", "/settings", nil).Body.String()
+	for _, want := range []string{`value="ps1.css"`, `value="ps2.css"`, `value="xbox.css"`, `value="wii.css"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("Settings doesn't offer %s", want)
+		}
+	}
+	for _, name := range []string{"ps1.css", "ps2.css", "xbox.css", "wii.css"} {
+		if w := do(h, "POST", "/settings", url.Values{"theme": {name}}); w.Code != http.StatusSeeOther {
+			t.Fatalf("saving %s: got status %d", name, w.Code)
+		}
+		w := do(h, "GET", "/theme.css", nil)
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "--bg:") || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/css") {
+			t.Errorf("%s: status %d, type %q", name, w.Code, w.Header().Get("Content-Type"))
+		}
+	}
+	// A file in the themes folder with the same name replaces the built-in one.
+	os.WriteFile(s.St.ThemesDir()+"/ps1.css", []byte("/* mine */"), 0o644)
+	if got := do(h, "GET", "/settings", nil).Body.String(); strings.Count(got, `value="ps1.css"`) != 1 {
+		t.Errorf("ps1.css listed %d times, want once", strings.Count(got, `value="ps1.css"`))
+	}
+	do(h, "POST", "/settings", url.Values{"theme": {"ps1.css"}})
+	if body := do(h, "GET", "/theme.css", nil).Body.String(); body != "/* mine */" {
+		t.Errorf("user file didn't replace the built-in one: %q", body)
+	}
+}

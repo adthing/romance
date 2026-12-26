@@ -1,0 +1,32 @@
+/* Built-in theme: PS2. Deep blue, rounded panels and a bright blue highlight,
+   like the home menu of a PlayStation 2. Variables are listed in the README. */
+:root {
+  color-scheme: dark;
+  --bg: #070b1c;
+  --surface: #101a3a;
+  --text: #eef3ff;
+  --muted: #a9b8e0;
+  --line: #26356a;
+  --edge: #6f85c8;
+  --accent: #7fc4ff;
+  --accent-text: #061227;
+  --shell: #13286a;
+  --shell-text: #f4f8ff;
+  --go: #35d48f;
+  --go-text: #04170f;
+  --stop: #ff7d8f;
+  --new: #ffd84a;
+  --new-text: #241d00;
+  --warn-bg: #3f3412;
+  --error-bg: #441a2e;
+  --radius: 12px;
+  --cover: 150px;
+  --font: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+}
+.topbar { border-bottom: 1px solid var(--accent); }
+.brand { font-weight: 700; }
+.card > a:hover .cover, .card:has(input:checked) .cover { outline-color: var(--accent); }
+.cover { border-color: var(--edge); }
+.blocks .used { background: var(--accent); border-color: var(--accent); }
+.blocks i { border-radius: 4px; }
+.selected { box-shadow: 0 0 0 2px var(--accent); }

@@ -1,0 +1,32 @@
+/* Built-in theme: PS1. Dark grey and navy, square corners, plain sans-serif,
+   like a memory card manager. Variables are listed in the README. */
+:root {
+  color-scheme: dark;
+  --bg: #14171f;
+  --surface: #222735;
+  --text: #e8ebf3;
+  --muted: #aab2c8;
+  --line: #3a4155;
+  --edge: #7d88a6;
+  --accent: #9cc3ff;
+  --accent-text: #0a1426;
+  --shell: #2c3a66;
+  --shell-text: #ffffff;
+  --go: #3cc98a;
+  --go-text: #03170d;
+  --stop: #ff7b87;
+  --new: #ffd23f;
+  --new-text: #2b2200;
+  --warn-bg: #4a3d12;
+  --error-bg: #4d1d27;
+  --radius: 0px;
+  --cover: 150px;
+  --font: Verdana, Geneva, "Trebuchet MS", sans-serif;
+}
+button, .button, input, select, .primary, .danger, .chip, .tag, .nav a, .nav a[aria-current] { border-radius: 0; }
+.nav a[aria-current] { box-shadow: none; }
+.topbar { border-bottom: 3px solid var(--edge); }
+.brand { letter-spacing: .04em; }
+.blocks i { border-radius: 0; }
+.panel, .notice, .option, .texts li, .cover { border-width: 2px; }
+.card > a:hover .cover, .card:has(input:checked) .cover { outline-width: 3px; }

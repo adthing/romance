@@ -16,7 +16,7 @@
 </details>{{else}}<div class="source"><span>{{.Name}}</span> {{if $ready}}<span class="muted">Ready, no setup needed</span>{{else}}<span class="tag tag-warn">Needs keys</span>{{end}}</div>{{end}}</li>
 {{end}}</ul></section>
 <form class="panel" method="post" action="/settings"><h2>Theme</h2>
-<label class="field">Style <select name="theme"><option value="">Default</option>{{range .Themes}}<option {{if eq . $.Theme}}selected{{end}}>{{.}}</option>{{end}}</select></label>
-<p class="muted">Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>. The README lists the variables and class names you can use.</p>
+<label class="field">Style <select name="theme"><option value="">GameCube</option>{{range .Themes}}<option value="{{.File}}" {{if eq .File $.Theme}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+<p class="muted">PS1, PS2, Xbox and Wii are built in. Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>; a file with the same name as a built-in one replaces it. The README lists the variables and class names you can use.</p>
 <button>Save</button></form>
 {{end}}

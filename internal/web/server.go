@@ -30,7 +30,7 @@ import (
 	"romance/internal/systems"
 )
 
-//go:embed templates static
+//go:embed templates static themes
 var assets embed.FS
 
 type Server struct {
