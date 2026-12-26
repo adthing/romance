@@ -8,7 +8,8 @@
   <button>Save</button>
 </form>
 {{if .Games}}<ul class="grid">{{range .Games}}<li class="card">
-  <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title">{{.Title}}</span></a>
+  <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>
+  <span class="card-meta"><span class="card-info"><span title="{{system .System}}">{{short .System}}</span> <span class="tags">{{tags .Title}}</span></span></span>
   <form method="post" action="/sets/{{$.C.ID}}/game"><input type="hidden" name="game" value="{{.ID}}"><input type="hidden" name="back" value="/sets/{{$.C.ID}}?page={{$.Page}}"><button class="quiet">Take out</button></form>
 </li>{{end}}</ul>{{template "pager" .}}
 {{else}}<p class="empty">Nothing here yet. Choose whole systems above, or add games from the <a href="/">Games</a> page.</p>{{end}}

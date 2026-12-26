@@ -7,7 +7,7 @@
   <span class="muted">{{plural .Matches "game" "games"}}</span>
 </form>
 {{range .Rows}}{{$row := .}}<section id="g-{{.Game.ID}}" class="panel">
-  <h2><a href="/games/{{.Game.ID}}#boxart">{{.Game.Title}}</a> <small>{{system .Game.System}}</small></h2>
+  <h2><a href="/games/{{.Game.ID}}#boxart">{{name .Game.Title}}</a>{{with tags .Game.Title}} <span class="tags">{{.}}</span>{{end}} <small>{{system .Game.System}}</small></h2>
   <ul class="options">
   {{if not .Used}}<li class="option"><span class="cover-empty">No cover chosen</span></li>{{end}}
   {{range .Covers}}<li class="option{{if eq .ID $row.Used}} selected{{end}}">

@@ -105,6 +105,22 @@ func Name(id string) string {
 	return id
 }
 
+// Familiar short names, for places too small for the full one.
+var short = map[string]string{
+	"gb": "GB", "gbc": "GBC", "gba": "GBA", "nes": "NES", "fds": "Famicom Disk", "snes": "SNES", "n64": "N64", "nds": "DS",
+	"mastersystem": "Master System", "genesis": "Genesis", "gamegear": "Game Gear", "sega32x": "32X", "sg-1000": "SG-1000",
+	"saturn": "Saturn", "dreamcast": "Dreamcast", "psx": "PS1", "psp": "PSP", "pcengine": "TG-16", "ngp": "NGP", "ngpc": "NGPC",
+	"atarilynx": "Lynx", "msx": "MSX", "amstradcpc": "CPC", "c64": "C64", "c128": "C128", "vic20": "VIC-20", "plus4": "Plus/4", "pet": "PET",
+}
+
+// Short returns a short name, or the full one if there is none.
+func Short(id string) string {
+	if s, ok := short[id]; ok {
+		return s
+	}
+	return Name(id)
+}
+
 // All lists every system by name.
 func All() []System {
 	out := append([]System(nil), all...)

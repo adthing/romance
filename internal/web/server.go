@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -74,9 +75,24 @@ func plural(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
+var titleTags = regexp.MustCompile(`(?:\s*(?:\([^()]*\)|\[[^\[\]]*\]))+$`)
+
+// gameName is a title without the tags at its end, such as "(USA) (Rev 1)".
+func gameName(title string) string {
+	if n := titleTags.ReplaceAllString(title, ""); n != "" {
+		return n
+	}
+	return title
+}
+
+// gameTags is what gameName leaves out.
+func gameTags(title string) string {
+	return strings.TrimSpace(strings.TrimPrefix(title, gameName(title)))
+}
+
 func (s *Server) load() {
 	funcs := template.FuncMap{
-		"size": size, "plural": plural, "system": systems.Name, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo,
+		"size": size, "plural": plural, "system": systems.Name, "short": systems.Short, "name": gameName, "tags": gameTags, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo,
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,

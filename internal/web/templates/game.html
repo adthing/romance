@@ -3,7 +3,7 @@
 <div class="game-head">
   {{template "cover" $g}}
   <div>
-    <h1>{{$g.Title}}</h1>
+    <h1>{{template "title" $g.Title}}</h1>
     <p class="muted"><a href="/?system={{$g.System}}">{{system $g.System}}</a> · {{size $g.Size}} · {{plural (len $g.Files) "file" "files"}}</p>
     <p class="path">{{$g.Path}}</p>
     {{with $g.Identity}}<p class="muted">Recognised by Hasheous as {{.Name}}</p>{{end}}
