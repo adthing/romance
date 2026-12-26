@@ -207,6 +207,9 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 		back(w, r, to, "", errors.New("choose a set or name a new one"))
 		return
 	}
+	if c := s.setNamed(name); id == "" && c != nil {
+		id = c.ID // the "new" set exists already
+	}
 	// Look games up first: the store is locked while a set is updated.
 	var picked []*store.Game
 	for _, id := range ids {
@@ -272,7 +275,22 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 			none = append(none, k)
 			continue
 		}
+		slices.SortStableFunc(v.Candidates, func(a, b store.Candidate) int { // new ones first
+			switch {
+			case g.IsNew(a) == g.IsNew(b):
+				return 0
+			case g.IsNew(a):
+				return -1
+			}
+			return 1
+		})
 		kinds = append(kinds, v)
+	}
+	fresh := 0
+	for _, c := range g.Candidates {
+		if g.IsNew(c) {
+			fresh++
+		}
 	}
 	hist := slices.Clone(g.History)
 	slices.Reverse(hist)
@@ -289,7 +307,7 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 		text = scrape.Clean(g.Base())
 	}
 	s.render(w, r, "game", g.Title(), map[string]any{
-		"Game": g, "Kinds": kinds, "None": none, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
+		"Game": g, "Kinds": kinds, "Fresh": fresh, "None": none, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
 		"Same": library.Duplicates(s.St.Games())[g.ID], "Text": text, "ArtKinds": store.ArtKinds,
 	})
 }
@@ -444,7 +462,7 @@ func (s *Server) selectCandidate(w http.ResponseWriter, r *http.Request) {
 		}
 		_, err := s.St.UpdateGame(id, func(g *store.Game) error {
 			g.Select(kind, cand)
-			g.Review = false
+			g.Reviewed()
 			return nil
 		})
 		return err
@@ -460,7 +478,7 @@ func (s *Server) selectCandidate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) reviewed(w http.ResponseWriter, r *http.Request) {
-	_, err := s.St.UpdateGame(r.PathValue("id"), func(g *store.Game) error { g.Review = false; return nil })
+	_, err := s.St.UpdateGame(r.PathValue("id"), func(g *store.Game) error { g.Reviewed(); return nil })
 	back(w, r, gameURL(r.PathValue("id"), ""), "Kept your current choices", err)
 }
 
@@ -563,9 +581,31 @@ func fillSet(r *http.Request) func(*store.Set) error {
 	}
 }
 
+// setNamed finds a set by name, ignoring case, or returns nil.
+func (s *Server) setNamed(name string) *store.Set {
+	for _, c := range s.St.Sets() {
+		if strings.EqualFold(c.Name, strings.TrimSpace(name)) {
+			return c
+		}
+	}
+	return nil
+}
+
+// saveSet creates or changes a set from its form. Names must differ, because
+// sets are chosen by name.
+func (s *Server) saveSet(r *http.Request, id string) (*store.Set, error) {
+	old, _ := s.St.Set(id)
+	name := r.FormValue("name")
+	renamed := old == nil || !strings.EqualFold(old.Name, strings.TrimSpace(name))
+	if c := s.setNamed(name); c != nil && renamed {
+		return nil, fmt.Errorf("you already have a set called “%s”; choose another name", c.Name)
+	}
+	return s.St.UpdateSet(id, fillSet(r))
+}
+
 func (s *Server) createSet(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
-	c, err := s.St.UpdateSet("", fillSet(r))
+	c, err := s.saveSet(r, "")
 	if err != nil {
 		back(w, r, again("/sets", r, "name", "system"), "", err)
 		return
@@ -605,7 +645,7 @@ func (s *Server) set(w http.ResponseWriter, r *http.Request) {
 func (s *Server) updateSet(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	to := "/sets/" + r.PathValue("id")
-	_, err := s.St.UpdateSet(r.PathValue("id"), fillSet(r))
+	_, err := s.saveSet(r, r.PathValue("id"))
 	if err != nil {
 		to = again(to, r, "name", "system")
 	}
@@ -780,8 +820,9 @@ func bySystem(ops []export.Op, limit int) (out []*exportSystem, hidden int) {
 
 const cardBlocks = 48
 
-// blocks draws a card as squares: "used", "new" or "" for free. It returns nil
-// if the size of the card isn't known.
+// blocks draws a card as squares: "used", "new" or "" for free. What doesn't
+// fit follows as "over", up to half a card more. It returns nil if the size of
+// the card isn't known.
 func blocks(total, free, adding, freed int64) []string {
 	if total <= 0 || free < 0 {
 		return nil
@@ -792,16 +833,18 @@ func blocks(total, free, adding, freed int64) []string {
 		}
 		return max(1, int(float64(n)/float64(total)*cardBlocks+.5)) // show even a small file
 	}
-	out := make([]string, cardBlocks)
-	added := min(count(adding), cardBlocks)
-	used := min(count(total-free-freed), cardBlocks-added)
-	for i := range used + added {
-		out[i] = "used"
-		if i >= used {
-			out[i] = "new"
-		}
+	free += freed
+	used, added, over := min(count(total-free), cardBlocks), count(adding), 0
+	if adding > free {
+		added, over = cardBlocks-used, min(count(adding-free), cardBlocks/2)
+	} else {
+		added = min(added, cardBlocks)
+		used = min(used, cardBlocks-added)
 	}
-	return out
+	out := slices.Repeat([]string{"used"}, used)
+	out = append(out, slices.Repeat([]string{"new"}, added)...)
+	out = append(out, make([]string, cardBlocks-used-added)...)
+	return append(out, slices.Repeat([]string{"over"}, over)...)
 }
 
 func (s *Server) preview(w http.ResponseWriter, r *http.Request) {

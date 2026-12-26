@@ -97,6 +97,14 @@ func (p *Plan) Freed() (n int64) {
 // Fits is false when there is certainly not enough space.
 func (p *Plan) Fits() bool { return p.Free < 0 || p.Bytes() <= p.Free+p.Freed() }
 
+// Over is how much too big the export is, or 0 if it fits.
+func (p *Plan) Over() int64 {
+	if p.Fits() {
+		return 0
+	}
+	return p.Bytes() - p.Free - p.Freed()
+}
+
 func (p *Plan) Changes() int {
 	return len(p.Of(Add)) + len(p.Of(Update)) + len(p.Of(Remove))
 }

@@ -11,7 +11,7 @@
   <ul class="options">
   {{if not .Used}}<li class="option"><span class="cover-empty">No cover chosen</span></li>{{end}}
   {{range .Covers}}<li class="option{{if eq .ID $row.Used}} selected{{end}}">
-    <img src="/games/{{$row.Game.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
+    {{if $row.Game.IsNew .}}<span class="tag tag-new">New</span>{{end}}<img src="/games/{{$row.Game.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
     <span class="option-title" title="{{.Title}}">{{.Title}}</span>
     <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
     <span class="muted" data-info>{{imageInfo .}}</span>

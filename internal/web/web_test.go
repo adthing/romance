@@ -212,30 +212,63 @@ func TestFormsKeepWhatWasTyped(t *testing.T) {
 }
 
 func TestBlocks(t *testing.T) {
-	count := func(total, free, adding, freed int64) (used, added int) {
-		b := blocks(total, free, adding, freed)
-		if len(b) != cardBlocks {
-			t.Fatal(len(b))
-		}
-		for _, x := range b {
-			if x == "used" {
-				used++
-			} else if x == "new" {
-				added++
-			}
-		}
-		return
-	}
 	for _, c := range []struct {
 		total, free, adding, freed int64
-		used, added                int
-	}{{4800, 4800, 0, 0, 0, 0}, {4800, 2400, 1200, 0, 24, 12}, {4800, 2400, 1, 0, 24, 1}, {4800, 0, 2400, 2400, 24, 24}, {4800, 100, 9999, 0, 0, 48}} {
-		if u, a := count(c.total, c.free, c.adding, c.freed); u != c.used || a != c.added {
-			t.Errorf("%+v: %d used, %d new", c, u, a)
+		used, added, over          int
+	}{{4800, 4800, 0, 0, 0, 0, 0}, {4800, 2400, 1200, 0, 24, 12, 0}, {4800, 2400, 1, 0, 24, 1, 0}, {4800, 0, 2400, 2400, 24, 24, 0},
+		{4800, 2400, 3000, 0, 24, 24, 6}, {4800, 0, 100, 0, 48, 0, 1}, {4800, 2400, 99999, 0, 24, 24, 24}} {
+		n := map[string]int{}
+		for _, x := range blocks(c.total, c.free, c.adding, c.freed) {
+			n[x]++
+		}
+		if n["used"] != c.used || n["new"] != c.added || n["over"] != c.over || n["used"]+n["new"]+n[""] != cardBlocks {
+			t.Errorf("%+v: %v", c, n)
 		}
 	}
 	if blocks(-1, -1, 5, 0) != nil {
 		t.Error("the size of the card isn't known")
+	}
+}
+
+func TestSetNamesDiffer(t *testing.T) {
+	s, h := newServer(t)
+	post := func(to string, v url.Values) string { return do(h, "POST", to, v).Header().Get("Location") }
+	a := strings.Split(post("/sets", url.Values{"name": {"Flow"}}), "?")[0]
+	b := strings.Split(post("/sets", url.Values{"name": {"Other"}}), "?")[0]
+	for _, to := range []string{"/sets", b} {
+		if l := post(to, url.Values{"name": {" flow"}}); !strings.Contains(l, "error=") {
+			t.Errorf("%s made a second Flow: %s", to, l)
+		}
+	}
+	if l := post(a, url.Values{"name": {"FLOW"}}); strings.Contains(l, "error=") {
+		t.Error("a set can't keep its own name:", l)
+	}
+	post("/bulk", url.Values{"game": {s.St.Games()[0].ID}, "name": {"flow"}, "do": {"add"}, "back": {"/"}})
+	if c, _ := s.St.Set(strings.TrimPrefix(a, "/sets/")); len(s.St.Sets()) != 2 || len(c.Games) != 1 {
+		t.Error("adding to a name in use should add to that set")
+	}
+}
+
+func TestNewChoices(t *testing.T) {
+	s, h := newServer(t)
+	id := s.St.Games()[0].ID
+	add := func(c string) {
+		s.St.UpdateGame(id, func(g *store.Game) error {
+			g.AddCandidate(store.Candidate{ID: c, Kind: store.BoxArt, Source: "launchbox", Title: "cover-" + c})
+			g.Review = true
+			return nil
+		})
+	}
+	page := func() string { return do(h, "GET", "/games/"+id, nil).Body.String() }
+	add("old")
+	do(h, "POST", "/games/"+id+"/reviewed", nil)
+	if strings.Contains(page(), ">New<") {
+		t.Error("nothing is new once reviewed")
+	}
+	add("fresh")
+	b := page()
+	if !strings.Contains(b, "1 new choice below") || strings.Index(b, `alt="cover-fresh"`) > strings.Index(b, `alt="cover-old"`) {
+		t.Errorf("the new choice should be counted and come first:\n%s", b)
 	}
 }
 

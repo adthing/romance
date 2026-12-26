@@ -115,7 +115,16 @@ type Game struct {
 	History    []Selection       `json:"history,omitempty"`
 	Lookups    map[string]Lookup `json:"lookups,omitempty"`
 	Review     bool              `json:"review,omitempty"`
+	Seen       time.Time         `json:"seen,omitzero"` // when the user last dealt with new choices
 }
+
+// IsNew reports whether c is one of the choices the user hasn't dealt with yet.
+func (g *Game) IsNew(c Candidate) bool {
+	return g.Review && c.FoundAt.After(g.Seen) && c.Source != "upload" && c.Source != "library" && g.Selected[c.Kind] != c.ID
+}
+
+// Reviewed marks every choice found so far as seen.
+func (g *Game) Reviewed() { g.Review, g.Seen = false, time.Now().UTC() }
 
 // Base is the ROM name frontends use for artwork: no extension for files, the
 // folder name for multi-disc games.

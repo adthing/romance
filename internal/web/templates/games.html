@@ -50,9 +50,8 @@
     {{if .Games}}
     <ul class="grid">
     {{range .Games}}<li class="card">
-      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>
-      <span class="card-meta"><label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label> <span class="card-info">{{if not $.Filter.System}}<span title="{{system .System}}">{{short .System}}</span> {{end}}<span class="tags" title="{{tags .Title}}">{{tags .Title}}</span></span>
-      {{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}</span>
+      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="cover-tags">{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}{{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}</span><span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>
+      <span class="card-meta"><label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label> <span class="card-info">{{if not $.Filter.System}}<span title="{{system .System}}">{{short .System}}</span> {{end}}<span class="tags" title="{{tags .Title}}">{{tags .Title}}</span></span></span>
     </li>
     {{end}}</ul>
     {{else}}<p class="empty">{{if .Total}}No games match. <a href="/">Clear search and filters</a>{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
