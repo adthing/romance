@@ -1,0 +1,52 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · romance</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+{{if .Theme}}<link rel="stylesheet" href="/theme.css">{{end}}
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="page-{{.Nav}}">
+<header class="topbar">
+  <a class="brand" href="/">romance</a>
+  <nav class="nav">
+    <a href="/" {{if or (eq .Nav "games") (eq .Nav "game")}}aria-current="page"{{end}}>Games</a>
+    <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
+    <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview")}}aria-current="page"{{end}}>Devices</a>
+    <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>
+    <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
+  </nav>
+</header>
+<main class="main">
+{{if .Error}}<p class="notice notice-error" role="alert">{{.Error}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{template "content" .Data}}
+</main>
+</body>
+</html>{{end}}
+
+{{define "cover"}}<span class="cover">{{with .Pick "boxart"}}<img src="/games/{{$.ID}}/image/{{.ID}}" alt="" loading="lazy">{{else}}<span class="cover-empty">{{$.Base}}</span>{{end}}</span>{{end}}
+
+{{define "pager"}}{{if gt .Pages 1}}<nav class="pager" aria-label="Pages">
+{{if gt .Page 1}}<a class="button" href="{{.Prev}}">Previous</a>{{end}}
+<span>Page {{.Page}} of {{.Pages}}</span>
+{{if lt .Page .Pages}}<a class="button" href="{{.Next}}">Next</a>{{end}}
+</nav>{{end}}{{end}}
+
+{{define "scrapers"}}<fieldset class="choices"><legend>Sources</legend>
+{{range .}}{{$why := .Ready}}<label {{if $why}}class="disabled" title="{{$why}}"{{end}}><input type="checkbox" name="scraper" value="{{.ID}}" {{if $why}}disabled{{else}}checked{{end}}> {{.Name}}{{if $why}} <small>not configured</small>{{end}}</label>
+{{end}}</fieldset>{{end}}
+
+{{define "device-fields"}}
+<label class="field">Name <input name="name" required value="{{.D.Name}}" placeholder="Trimui Brick"></label>
+<label class="field">Card folder <input name="path" required value="{{.D.Path}}" placeholder="/media/you/SDCARD" spellcheck="false"></label>
+<label class="field">Frontend <select name="preset">{{range .Presets}}<option value="{{.ID}}" {{if eq .ID $.D.Preset}}selected{{end}}>{{.Name}}{{if .Untested}} (untested){{end}}</option>{{end}}</select></label>
+<label class="field">Artwork for NextUI and MinUI <select name="art_kind">{{range .ArtKinds}}<option value="{{.}}" {{if eq . $.D.ArtKind}}selected{{end}}>{{kind .}}</option>{{end}}</select></label>
+<fieldset class="choices"><legend>Sets to export</legend>
+{{range .Sets}}<label><input type="checkbox" name="set" value="{{.ID}}" {{if has $.D.Sets .ID}}checked{{end}}> {{.Name}}</label>
+{{else}}<p class="muted">No sets yet. <a href="/sets">Create one</a> to choose what goes on this device.</p>{{end}}</fieldset>
+{{end}}

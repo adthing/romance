@@ -1,0 +1,18 @@
+{{define "content"}}
+<h1>{{.C.Name}}</h1>
+<p class="muted">{{plural .Count "game" "games"}} · {{size .Size}}</p>
+<form class="panel" method="post" action="/sets/{{.C.ID}}">
+  <label class="field">Name <input name="name" required value="{{.C.Name}}"></label>
+  <fieldset class="choices"><legend>Whole systems, including games you add later</legend>
+  {{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}" {{if has $.C.Systems .ID}}checked{{end}}> {{.Name}} <span class="count">{{.Count}}</span></label>{{end}}</fieldset>
+  <button>Save</button>
+</form>
+{{if .Games}}<ul class="grid">{{range .Games}}<li class="card">
+  <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title">{{.Title}}</span></a>
+  <form method="post" action="/sets/{{$.C.ID}}/game"><input type="hidden" name="game" value="{{.ID}}"><input type="hidden" name="back" value="/sets/{{$.C.ID}}?page={{$.Page}}"><button class="quiet">Take out</button></form>
+</li>{{end}}</ul>{{template "pager" .}}
+{{else}}<p class="empty">Nothing here yet. Choose whole systems above, or add games from the <a href="/">Games</a> page.</p>{{end}}
+{{if .Excluded}}<h2>Taken out</h2><ul class="rows">{{range .Excluded}}<li><span>{{.Title}} <span class="muted">{{system .System}}</span></span>
+<form method="post" action="/sets/{{$.C.ID}}/game"><input type="hidden" name="game" value="{{.ID}}"><input type="hidden" name="in" value="1"><input type="hidden" name="back" value="/sets/{{$.C.ID}}"><button class="quiet">Put back</button></form></li>{{end}}</ul>{{end}}
+<form method="post" action="/sets/{{.C.ID}}/delete" data-confirm="Delete this set? Your games are kept."><button class="danger">Delete set</button></form>
+{{end}}

@@ -1,0 +1,65 @@
+{{define "content"}}
+{{$g := .Game}}
+<div class="game-head">
+  {{template "cover" $g}}
+  <div>
+    <h1>{{$g.Title}}</h1>
+    <p class="muted"><a href="/?system={{$g.System}}">{{system $g.System}}</a> · {{size $g.Size}} · {{plural (len $g.Files) "file" "files"}}</p>
+    <p class="path">{{$g.Path}}</p>
+    {{if $g.Missing}}<p class="notice notice-warn">This file is no longer in your library. Your choices are kept in case it comes back.</p>{{end}}
+    {{range $g.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
+    {{range .Same}}<p class="notice notice-warn">Looks identical to <a href="/games/{{.ID}}">{{.Path}}</a>. Both are exported if both are selected.</p>{{end}}
+    {{with $g.Pick "meta"}}{{with .Meta}}
+    <p class="description">{{.Description}}</p>
+    <dl class="facts">{{with .Developer}}<dt>Developer</dt><dd>{{.}}</dd>{{end}}{{with .Publisher}}<dt>Publisher</dt><dd>{{.}}</dd>{{end}}{{with .Released}}<dt>Released</dt><dd>{{.}}</dd>{{end}}{{with .Genre}}<dt>Genre</dt><dd>{{.}}</dd>{{end}}{{with .Players}}<dt>Players</dt><dd>{{.}}</dd>{{end}}</dl>
+    {{end}}{{end}}
+    {{if .Sets}}<div class="chips"><span class="muted">Sets</span>
+    {{range .Sets}}<form method="post" action="/sets/{{.ID}}/game"><input type="hidden" name="game" value="{{$g.ID}}"><input type="hidden" name="back" value="/games/{{$g.ID}}">{{if not .In}}<input type="hidden" name="in" value="1">{{end}}<button class="chip" aria-pressed="{{.In}}">{{.Name}}</button></form>{{end}}</div>{{end}}
+  </div>
+</div>
+
+<form class="panel search" method="post" action="/games/{{$g.ID}}/search">
+  <h2>Find more</h2>
+  <label class="field">Search for <input name="text" value="{{.Text}}"></label>
+  {{template "scrapers" .Scrapers}}
+  <button data-busy="Searching…">Search</button>
+</form>
+{{if $g.Review}}<form class="notice" method="post" action="/games/{{$g.ID}}/reviewed">There are new choices below. <button>Keep my current choices</button></form>{{end}}
+
+{{range .Kinds}}{{$k := .}}
+<section id="{{.Kind}}" class="picker">
+  <h2>{{kind .Kind}} <small class="muted">{{len .Candidates}}</small></h2>
+  {{if eq .Kind "meta"}}
+  <ul class="texts">{{range .Candidates}}<li {{if and $k.Selected (eq .ID $k.Selected.ID)}}class="selected"{{end}}>
+    <strong>{{.Title}}</strong> <span class="muted">{{source .Source}}{{with .Meta.Released}} · {{.}}{{end}}</span>
+    <p class="clamp">{{.Meta.Description}}</p>
+    {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}</li>
+  {{else}}<li class="muted">None found yet.</li>{{end}}</ul>
+  {{else}}
+  <ul class="options">{{range .Candidates}}<li class="option{{if and $k.Selected (eq .ID $k.Selected.ID)}} selected{{end}}">
+    <img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
+    <span class="option-title" title="{{.Title}}">{{.Title}}</span>
+    <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
+    {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}
+  </li>{{else}}<li class="muted">None found yet.</li>{{end}}</ul>
+  {{end}}
+  {{if .Selected}}<form method="post" action="/games/{{$g.ID}}/select"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="candidate" value=""><button class="quiet">Use none</button></form>{{end}}
+</section>
+{{end}}
+
+<form class="panel" method="post" action="/games/{{$g.ID}}/upload" enctype="multipart/form-data">
+  <h2>Add your own image</h2>
+  <label class="field">Type <select name="kind">{{range .ArtKinds}}<option value="{{.}}">{{kind .}}</option>{{end}}</select></label>
+  <label class="field">Image <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
+  <button>Add image</button>
+</form>
+
+{{if .History}}<details class="panel"><summary>Past choices</summary>
+<ul class="history">{{range .History}}{{$c := $g.Candidate .Candidate}}<li>
+  <span>{{date .At}}</span> <span>{{kind .Kind}}</span>
+  <span>{{if $c}}{{$c.Title}} <span class="muted">{{source $c.Source}}</span>{{else}}None{{end}}</span>
+  {{if eq (index $g.Selected .Kind) .Candidate}}<span class="muted">In use</span>{{else}}<form method="post" action="/games/{{$g.ID}}/select"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="candidate" value="{{.Candidate}}"><button class="quiet">Restore</button></form>{{end}}
+</li>{{end}}</ul></details>{{end}}
+{{end}}
+
+{{define "choose"}}{{if and .Kind.Selected (eq .ID .Kind.Selected.ID)}}<span class="in-use">In use</span>{{else}}<form method="post" action="/games/{{.Game.ID}}/select"><input type="hidden" name="kind" value="{{.Kind.Kind}}"><input type="hidden" name="candidate" value="{{.ID}}"><button>Use this</button></form>{{end}}{{end}}

@@ -1,0 +1,82 @@
+# romance
+
+A small ROM manager for retro handhelds. It reads your ROM folder, helps you
+choose artwork and details for each game, and exports the games you pick to
+your devices' SD cards.
+
+One program, no database, no Docker. Your ROM folder is only ever read.
+
+## Run
+
+You need Go 1.26.8 or newer.
+
+    make
+    ./romance -library ~/roms
+
+Then open http://127.0.0.1:8080.
+
+romance keeps its files in `~/.local/share/romance` (change it with `-data`).
+On first run it creates `config.toml` there, where you can set the library
+folder. Restart after editing it.
+
+Add optional ScreenScraper and IGDB keys on the Settings page. They are saved in
+`config.toml`, take effect at once, and are never shown again.
+
+There is no login. By default only your own computer can connect; set `listen`
+to open it to your network.
+
+## Your ROM folder
+
+Both layouts work, with or without a `Roms` folder on top:
+
+- NextUI and MinUI: `Game Boy (GB)/`, artwork in `.media` or `.res`
+- ES-DE: `gb/`, artwork in `downloaded_media`
+
+Existing artwork is imported as your first choice. A folder with a `.cue` or
+`.m3u` counts as one game.
+
+## Export
+
+1. Make a set, from single games, whole systems, or both.
+2. Add a device: the folder where its card is mounted, and its frontend.
+3. Set up the card once, preview, then export.
+
+A set only decides which games go on a device. It isn't the same as a NextUI
+collection, which is a playlist shown on the device; romance doesn't create those.
+
+| Frontend | ROMs | Artwork |
+| --- | --- | --- |
+| NextUI | `Roms/Name (TAG)` | `.media/*.png` |
+| MinUI | `Roms/Name (TAG)` | `.res/*.png`, 300 pixels wide |
+| ES-DE | `ROMs/gb` | `ES-DE/downloaded_media`, `gamelist.xml` |
+| Cocoon (untested) | same as ES-DE | same as ES-DE |
+
+romance records what it writes in a `.romance` folder on the card. It only
+removes files listed there that haven't changed since, and never overwrites a
+file it didn't write. ES-DE's `gamelist.xml` is the exception: missing details
+are filled in, and your own edits are kept. BIOS files and saves aren't exported.
+
+## Themes
+
+Put `.css` files in the `themes` folder inside the data folder and choose one in
+Settings. It loads after the built-in styles.
+
+- Variables on `:root`: `--bg`, `--surface`, `--text`, `--muted`, `--line`,
+  `--accent`, `--accent-text`, `--warn-bg`, `--error-bg`, `--radius`, `--cover`
+  (cover size), `--font`.
+- Classes: `.topbar`, `.brand`, `.nav`, `.main`, `.sidebar`, `.toolbar`, `.panel`,
+  `.grid`, `.card`, `.cover`, `.card-title`, `.card-meta`, `.tag`, `.notice`,
+  `.game-head`, `.picker`, `.option`, `.selected`, `.chip`, `.rows`.
+- `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.
+
+## Development
+
+    make run          # build and start; pass flags with ARGS="..."
+    make check        # formatting, vet and all tests
+    make test-short   # skip the 25,000-game test
+    make sdcard       # a fake NextUI card to export to
+    make help         # everything else
+
+To add a source, implement `Scraper` in `internal/scrape`. To add a frontend,
+add a `Preset` in `internal/export/preset.go`. `CLAUDE.md` describes the code
+layout and the rules every change must keep.

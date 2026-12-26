@@ -1,0 +1,10 @@
+{{define "content"}}
+<h1>Devices</h1>
+{{if .Rows}}<ul class="rows">{{range .Rows}}<li><a href="/devices/{{.ID}}"><strong>{{.Name}}</strong> <span class="muted">{{.Preset.Name}} · {{plural .Count "game" "games"}} selected</span></a>
+<span class="tag{{if .State.Problem}} tag-warn{{end}}">{{if .State.OK}}Ready{{else if .State.Setup}}Needs setup{{else}}Not available{{end}}</span></li>{{end}}</ul>{{end}}
+<form class="panel" method="post" action="/devices">
+  <h2>Add a device</h2>
+  {{template "device-fields" .}}
+  <button>Add device</button>
+</form>
+{{end}}

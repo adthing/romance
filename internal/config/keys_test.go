@@ -1,0 +1,64 @@
+package config
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestSaveKeys(t *testing.T) {
+	c, err := Load(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Chmod(c.File, 0o644)
+	secret := `a"b\c<é> # not a comment`
+	if _, err := SaveKeys(c.File, "igdb", map[string]string{"client_id": "id", "client_secret": secret}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SaveKeys(c.File, "screenscraper", map[string]string{"user": "me"}); err != nil {
+		t.Fatal(err)
+	}
+	n, err := Load(c.DataDir, "")
+	if err != nil || n.IGDB.ClientID != "id" || n.IGDB.ClientSecret != secret || n.ScreenScraper.User != "me" || n.Listen != c.Listen {
+		t.Fatalf("%+v %v", n, err)
+	}
+	b, _ := os.ReadFile(c.File)
+	if strings.Count(string(b), "#") < strings.Count(template, "#") {
+		t.Error("lost comments")
+	}
+	if fi, _ := os.Stat(c.File); fi.Mode().Perm() != 0o600 {
+		t.Error("readable by others:", fi.Mode())
+	}
+	if _, err := SaveKeys(c.File, "igdb", map[string]string{"client_id": "", "client_secret": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ = Load(c.DataDir, ""); n.IGDB != (IGDB{}) || n.ScreenScraper.User != "me" {
+		t.Errorf("%+v", n)
+	}
+}
+
+func TestSaveKeysOddFiles(t *testing.T) {
+	f := t.TempDir() + "/config.toml"
+	for in, ok := range map[string]bool{
+		"":                                     true,
+		"library = \"/x\"":                     true,
+		"[igdb] # mine\n[folders]\na = \"gb\"": true,
+		"igdb = { client_id = \"old\" }\n":     false,
+		"broken = \n":                          false,
+	} {
+		os.WriteFile(f, []byte(in), 0o600)
+		_, err := SaveKeys(f, "igdb", map[string]string{"client_id": "SECRET"})
+		b, _ := os.ReadFile(f)
+		if (err == nil) != ok || !ok && string(b) != in {
+			t.Errorf("%q: %v, now %q", in, err, b)
+		}
+		if err != nil && strings.Contains(err.Error(), "SECRET") {
+			t.Error("error leaks the key")
+		}
+	}
+	os.WriteFile(f, nil, 0o600)
+	if _, err := SaveKeys(f, "igdb", map[string]string{"client_id": "a\nb"}); err == nil {
+		t.Error("accepted a line break")
+	}
+}

@@ -1,0 +1,144 @@
+package web
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+
+	"romance/internal/config"
+	"romance/internal/export"
+	"romance/internal/jobs"
+	"romance/internal/library"
+	"romance/internal/scrape"
+	"romance/internal/store"
+)
+
+func newServer(t *testing.T) (*Server, http.Handler) {
+	t.Helper()
+	lib := t.TempDir()
+	os.MkdirAll(lib+"/gb", 0o755)
+	for _, n := range []string{"A", "B", "<script>x"} {
+		os.WriteFile(lib+"/gb/"+n+".gb", []byte(n), 0o644)
+	}
+	cfg, err := config.Load(t.TempDir(), lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ScreenScraper.DevPassword, cfg.IGDB.ClientSecret = "SECRET1", "SECRET2"
+	st, err := store.Open(cfg.DataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := library.New(cfg, st)
+	if _, err := l.Scan(context.Background(), func(int, int, string) {}); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Cfg: cfg, St: st, Lib: l, Jobs: jobs.New(), Scrape: scrape.New(cfg, st, l.Abs), Export: &export.Exporter{Cfg: cfg, St: st, Abs: l.Abs}}
+	t.Cleanup(s.Jobs.Shutdown)
+	return s, s.Handler()
+}
+
+func do(h http.Handler, method, target string, form url.Values, hdr ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, target, strings.NewReader(form.Encode()))
+	r.Host = "localhost:8080"
+	if method == "POST" {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	for i := 0; i+1 < len(hdr); i += 2 {
+		if hdr[i] == "Host" {
+			r.Host = hdr[i+1]
+		} else {
+			r.Header.Set(hdr[i], hdr[i+1])
+		}
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func TestPages(t *testing.T) {
+	s, h := newServer(t)
+	w := do(h, "POST", "/sets", url.Values{"name": {"C"}, "system": {"gb"}})
+	col := strings.Split(w.Header().Get("Location"), "?")[0]
+	w = do(h, "POST", "/devices", url.Values{"name": {"D"}, "path": {t.TempDir()}, "preset": {"esde"}, "set": {strings.TrimPrefix(col, "/sets/")}})
+	dev := strings.Split(w.Header().Get("Location"), "?")[0]
+	do(h, "POST", dev+"/setup", nil)
+	g := s.St.Games()[0]
+	for _, p := range []string{"/", "/?q=a&show=warnings", "/?page=99", "/games/" + g.ID, "/sets", col, "/devices", dev, dev + "/preview", "/activity", "/activity/list", "/settings"} {
+		w := do(h, "GET", p, nil)
+		b := w.Body.String()
+		if w.Code != 200 || p != "/activity/list" && !strings.Contains(b, "</html>") {
+			t.Errorf("%s: %d\n%s", p, w.Code, b)
+		}
+		if strings.Contains(b, "<script>x") || strings.Contains(b, "SECRET") {
+			t.Errorf("%s leaks or doesn't escape", p)
+		}
+	}
+	// Take one game out of a whole system, then put it back.
+	id := strings.TrimPrefix(col, "/sets/")
+	do(h, "POST", col+"/game", url.Values{"game": {g.ID}, "back": {"/"}})
+	if n := len(s.St.GamesIn([]string{id})); n != 2 {
+		t.Error("after taking out:", n)
+	}
+	do(h, "POST", col+"/game", url.Values{"game": {g.ID}, "in": {"1"}, "back": {"/"}})
+	if n := len(s.St.GamesIn([]string{id})); n != 3 {
+		t.Error("after putting back:", n)
+	}
+	do(h, "POST", "/bulk", url.Values{"all": {"1"}, "q": {"b"}, "name": {"Bs"}, "do": {"add"}, "back": {"/"}})
+	for _, c := range s.St.Sets() {
+		if c.Name == "Bs" && len(c.Games) != 1 {
+			t.Errorf("%+v", c)
+		}
+	}
+}
+
+func TestKeys(t *testing.T) {
+	s, h := newServer(t)
+	igdb, _ := s.Scrape.Scraper("igdb")
+	if igdb.Ready() == "" {
+		t.Fatal("ready without keys")
+	}
+	w := do(h, "POST", "/settings/keys/igdb", url.Values{"client_id": {" MYID "}, "client_secret": {"MYSECRET"}})
+	if l := w.Header().Get("Location"); strings.Contains(l, "MY") || !strings.Contains(l, "ok=") {
+		t.Fatal(l)
+	}
+	if igdb.Ready() != "" {
+		t.Error("the keys aren't used until a restart")
+	}
+	do(h, "POST", "/settings/keys/igdb", url.Values{"client_id": {"NEWID"}, "client_secret": {""}})
+	c, err := config.Load(s.Cfg.DataDir, "")
+	if err != nil || c.IGDB.ClientID != "NEWID" || c.IGDB.ClientSecret != "MYSECRET" {
+		t.Errorf("an empty field should keep the saved key: %v", err)
+	}
+	b := do(h, "GET", "/settings", nil).Body.String()
+	if strings.Contains(b, "MYSECRET") || strings.Contains(b, "NEWID") || !strings.Contains(b, "Leave empty to keep") {
+		t.Error("the page shows a key, or not that one is saved")
+	}
+	do(h, "POST", "/settings/keys/igdb", url.Values{"do": {"remove"}})
+	if igdb.Ready() == "" {
+		t.Error("still ready after removing the keys")
+	}
+	if w := do(h, "POST", "/settings/keys/igdb", url.Values{"client_id": {"x"}}, "Sec-Fetch-Site", "cross-site"); w.Code != http.StatusForbidden {
+		t.Error("another site could change keys")
+	}
+}
+
+func TestOtherSitesAreRefused(t *testing.T) {
+	_, h := newServer(t)
+	if w := do(h, "GET", "/", nil, "Host", "evil.example"); w.Code != http.StatusForbidden {
+		t.Error("rebinding:", w.Code)
+	}
+	if w := do(h, "POST", "/scan", nil, "Sec-Fetch-Site", "cross-site"); w.Code != http.StatusForbidden {
+		t.Error("cross-site:", w.Code)
+	}
+	for _, to := range []string{"https://evil.example/", "//evil.example/", "/\\evil.example"} {
+		w := do(h, "POST", "/bulk", url.Values{"back": {to}})
+		if l := w.Header().Get("Location"); strings.Contains(l, "evil") && !strings.HasPrefix(l, "/%5C") {
+			t.Errorf("redirects to %s", l)
+		}
+	}
+}

@@ -1,0 +1,360 @@
+// Package scrape finds artwork and descriptions. Each source implements
+// Scraper; everything found is kept so that the user can choose.
+package scrape
+
+import (
+	"context"
+	"crypto/md5"
+	"crypto/sha1"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash/crc32"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"romance/internal/artwork"
+	"romance/internal/config"
+	"romance/internal/store"
+	"romance/internal/systems"
+)
+
+// Query describes what to look for.
+type Query struct {
+	Game    *store.Game
+	Systems []systems.System // in order of preference
+	Text    string           // set for a manual search
+	Hashes  func() (store.Hashes, error)
+}
+
+// Name is the text to search for.
+func (q Query) Name() string {
+	if q.Text != "" {
+		return q.Text
+	}
+	return q.Game.Base()
+}
+
+// Result holds candidates, best first.
+type Result struct {
+	Candidates []store.Candidate
+	// Confident lists the kinds whose first candidate can be used unasked.
+	Confident []string
+}
+
+// Scraper is one source. To add a source, implement this and register it in
+// New.
+type Scraper interface {
+	ID() string
+	Name() string
+	// Ready returns an explanation if the source can't be used yet.
+	Ready() string
+	Search(context.Context, Query) (Result, error)
+	// Image downloads a candidate's image.
+	Image(context.Context, store.Candidate) ([]byte, error)
+}
+
+// ErrStop marks an error that makes further requests pointless for now, such
+// as a used-up quota or a rejected key.
+var ErrStop = errors.New("source unavailable")
+
+func stopf(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", ErrStop, fmt.Sprintf(format, a...))
+}
+
+type Manager struct {
+	st       *store.Store
+	abs      func(string) string
+	scrapers []Scraper
+	cfg      *config.Config
+}
+
+func New(cfg *config.Config, st *store.Store, abs func(string) string) *Manager {
+	return &Manager{st: st, abs: abs, cfg: cfg, scrapers: []Scraper{
+		newLibretro(cfg.DataDir), newIGDB(cfg.IGDB), newScreenScraper(cfg.ScreenScraper),
+	}}
+}
+
+// UseKeys switches to new keys straight away, including in running batches.
+func (m *Manager) UseKeys(c *config.Config) {
+	for _, s := range m.scrapers {
+		switch s := s.(type) {
+		case *igdb:
+			s.setKey(c.IGDB)
+		case *screenScraper:
+			s.key.Store(&c.ScreenScraper)
+		}
+	}
+}
+
+func (m *Manager) Scrapers() []Scraper { return m.scrapers }
+
+func (m *Manager) Scraper(id string) (Scraper, bool) {
+	for _, s := range m.scrapers {
+		if s.ID() == id {
+			return s, true
+		}
+	}
+	return nil, false
+}
+
+// SourceName is the readable name of where a candidate came from.
+func (m *Manager) SourceName(id string) string {
+	if s, ok := m.Scraper(id); ok {
+		return s.Name()
+	}
+	switch id {
+	case "library":
+		return "Your library"
+	case "upload":
+		return "Uploaded"
+	}
+	return id
+}
+
+func (m *Manager) query(g *store.Game, text string) Query {
+	q := Query{Game: g, Text: text}
+	if s, ok := systems.Get(g.System); ok {
+		q.Systems = append(q.Systems, s)
+	}
+	// Game Boy ROMs are often kept in the Game Boy Color folder.
+	if g.System == "gbc" {
+		if s, _ := systems.Get("gb"); strings.HasSuffix(strings.ToLower(g.Launch), ".gb") {
+			q.Systems = append([]systems.System{s}, q.Systems...)
+		} else {
+			q.Systems = append(q.Systems, s)
+		}
+	}
+	q.Hashes = func() (store.Hashes, error) { return m.hashes(g) }
+	return q
+}
+
+// Run asks one source about one game and stores what it finds. It reports
+// whether anything new was found.
+func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int, error) {
+	g, ok := m.st.Game(gameID)
+	if !ok {
+		return 0, store.ErrNotFound
+	}
+	res, err := s.Search(ctx, m.query(g, text))
+	if err != nil {
+		return 0, err
+	}
+	// Only fill gaps automatically, never replace a choice.
+	auto := map[string]string{}
+	var failed error
+	for _, kind := range res.Confident {
+		if _, chosen := g.Selected[kind]; chosen {
+			continue
+		}
+		i := slices.IndexFunc(res.Candidates, func(c store.Candidate) bool { return c.Kind == kind })
+		if i < 0 {
+			continue
+		}
+		c := &res.Candidates[i]
+		if kind != store.MetaKind {
+			if c.File, err = m.download(ctx, s, gameID, *c); err != nil {
+				if ctx.Err() != nil {
+					return 0, ctx.Err()
+				}
+				failed = fmt.Errorf("downloading %s: %w", store.KindName(kind), err)
+				continue
+			}
+		}
+		auto[kind] = c.ID
+	}
+	added := 0
+	_, err = m.st.UpdateGame(gameID, func(g *store.Game) error {
+		for _, c := range res.Candidates {
+			if g.AddCandidate(c) {
+				added++
+				if auto[c.Kind] != c.ID {
+					g.Review = true
+				}
+			} else if c.File != "" {
+				g.Candidate(c.ID).File = c.File
+			}
+		}
+		for kind, id := range auto {
+			if _, chosen := g.Selected[kind]; !chosen {
+				g.Select(kind, id)
+			}
+		}
+		if text == "" && failed == nil {
+			if g.Lookups == nil {
+				g.Lookups = map[string]store.Lookup{}
+			}
+			g.Lookups[s.ID()] = store.Lookup{At: time.Now().UTC(), Found: len(res.Candidates) > 0}
+		}
+		return nil
+	})
+	return added, errors.Join(err, failed)
+}
+
+func (m *Manager) download(ctx context.Context, s Scraper, gameID string, c store.Candidate) (string, error) {
+	b, err := s.Image(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	return artwork.Save(m.st.ArtDir(), gameID, c.ID, b)
+}
+
+// Ensure downloads a candidate's image if it isn't on disk yet.
+func (m *Manager) Ensure(ctx context.Context, gameID, candidateID string) (store.Candidate, error) {
+	g, ok := m.st.Game(gameID)
+	if !ok {
+		return store.Candidate{}, store.ErrNotFound
+	}
+	c := g.Candidate(candidateID)
+	if c == nil {
+		return store.Candidate{}, store.ErrNotFound
+	}
+	if c.Kind == store.MetaKind {
+		return *c, nil
+	}
+	if c.File != "" {
+		if _, err := os.Stat(m.ArtPath(*c)); err == nil {
+			return *c, nil
+		}
+	}
+	s, ok := m.Scraper(c.Source)
+	if !ok || c.URL == "" {
+		return *c, errors.New("the image file is gone from the data folder")
+	}
+	file, err := m.download(ctx, s, gameID, *c)
+	if err != nil {
+		return *c, err
+	}
+	n, err := m.st.UpdateGame(gameID, func(g *store.Game) error {
+		g.Candidate(candidateID).File = file
+		return nil
+	})
+	if err != nil {
+		return *c, err
+	}
+	return *n.Candidate(candidateID), nil
+}
+
+func (m *Manager) ArtPath(c store.Candidate) string { return m.st.ArtDir() + "/" + c.File }
+
+// Upload adds the user's own image and selects it.
+func (m *Manager) Upload(gameID, kind, name string, b []byte) error {
+	if !slices.Contains(store.ArtKinds, kind) {
+		return errors.New("unknown artwork type")
+	}
+	if _, ok := m.st.Game(gameID); !ok {
+		return store.ErrNotFound
+	}
+	id := store.HashID("upload", kind, artwork.ContentID(b))
+	file, err := artwork.Save(m.st.ArtDir(), gameID, id, b)
+	if err != nil {
+		return err
+	}
+	_, err = m.st.UpdateGame(gameID, func(g *store.Game) error {
+		g.AddCandidate(store.Candidate{ID: id, Kind: kind, Source: "upload", Title: name, File: file})
+		g.Select(kind, id)
+		return nil
+	})
+	return err
+}
+
+// hashes returns full hashes of the launch file, computing them once.
+func (m *Manager) hashes(g *store.Game) (store.Hashes, error) {
+	f := g.LaunchFile()
+	key := fmt.Sprintf("%s|%d|%d", f.Path, f.Size, f.MTime.Unix())
+	if g.Hashes != nil && g.Hashes.Key == key {
+		return *g.Hashes, nil
+	}
+	r, err := os.Open(m.abs(f.Path))
+	if err != nil {
+		return store.Hashes{}, errors.New("can't read the ROM")
+	}
+	defer r.Close()
+	c, md, sh := crc32.NewIEEE(), md5.New(), sha1.New()
+	if _, err := io.Copy(io.MultiWriter(c, md, sh), r); err != nil {
+		return store.Hashes{}, errors.New("can't read the ROM")
+	}
+	h := store.Hashes{Key: key, CRC: fmt.Sprintf("%08X", c.Sum32()), MD5: fmt.Sprintf("%x", md.Sum(nil)), SHA1: fmt.Sprintf("%x", sh.Sum(nil))}
+	_, err = m.st.UpdateGame(g.ID, func(g *store.Game) error { g.Hashes = &h; return nil })
+	return h, err
+}
+
+// client is a polite HTTP client: it spaces out requests and never puts a URL,
+// which may hold a key, in an error.
+type client struct {
+	http *http.Client
+	gap  time.Duration
+	mu   sync.Mutex
+	next time.Time
+}
+
+func newClient(gap time.Duration) *client {
+	return &client{http: &http.Client{Timeout: 60 * time.Second}, gap: gap}
+}
+
+func (c *client) wait(ctx context.Context) error {
+	c.mu.Lock()
+	now := time.Now()
+	at := c.next
+	if at.Before(now) {
+		at = now
+	}
+	c.next = at.Add(c.gap)
+	c.mu.Unlock()
+	t := time.NewTimer(at.Sub(now))
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func (c *client) do(ctx context.Context, req *http.Request, limit int64) (int, []byte, error) {
+	if err := c.wait(ctx); err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("User-Agent", "romance/0.1")
+	resp, err := c.http.Do(req.WithContext(ctx))
+	if err != nil {
+		if ctx.Err() != nil {
+			return 0, nil, ctx.Err()
+		}
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return 0, nil, fmt.Errorf("can't reach %s: %w", req.URL.Hostname(), err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return 0, nil, fmt.Errorf("reading from %s failed", req.URL.Hostname())
+	}
+	if int64(len(b)) > limit {
+		return 0, nil, fmt.Errorf("the answer from %s is too large", req.URL.Hostname())
+	}
+	return resp.StatusCode, b, nil
+}
+
+func (c *client) get(ctx context.Context, u string, limit int64) (int, []byte, error) {
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return 0, nil, errors.New("bad address")
+	}
+	return c.do(ctx, req, limit)
+}
+
+func decode(b []byte, v any, who string) error {
+	if json.Unmarshal(b, v) != nil {
+		return fmt.Errorf("%s sent an answer romance doesn't understand", who)
+	}
+	return nil
+}
