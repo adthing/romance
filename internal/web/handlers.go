@@ -178,21 +178,23 @@ func (s *Server) scan(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/activity", "", s.StartScan())
 }
 
-// bulk acts on the ticked games, or on everything the filter matches.
+// bulk acts on the ticked games, or on everything the filter matches if the
+// button ends in -all.
 func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 	to := r.FormValue("back")
 	ids := r.Form["game"]
-	if r.FormValue("all") != "" {
+	do, all := strings.CutSuffix(r.FormValue("do"), "-all")
+	if all {
 		ids = nil
 		for _, g := range s.match(readFilter(r)) {
 			ids = append(ids, g.ID)
 		}
 	}
 	if len(ids) == 0 {
-		back(w, r, to, "", errors.New("tick some games first, or tick “all matching games”"))
+		back(w, r, to, "", errors.New("tick some games first"))
 		return
 	}
-	if r.FormValue("do") == "scrape" {
+	if do == "scrape" {
 		if err := s.Scrape.StartBatch(s.Jobs, r.Form["scraper"], ids, r.FormValue("refresh") != ""); err != nil {
 			back(w, r, to, "", err)
 			return
