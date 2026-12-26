@@ -1,32 +1,67 @@
-/* Built-in theme: Xbox. Near-black with lime green highlights, like the
-   original Xbox dashboard. Variables are listed in the README. */
+/* Built-in theme: Xbox (the 2001 console). A glowing green orb behind notched
+   metal plates. Variables are listed in the README. */
 :root {
   color-scheme: dark;
-  --bg: #050805;
-  --surface: #0e170c;
-  --text: #e6f6d8;
+  --bg: #040804;
+  --surface: #0a140a;
+  --text: #e2f5d4;
   --muted: #a7c58e;
-  --line: #2f5520;
+  --line: #3d6b22;
   --edge: #6aa64a;
-  --accent: #b5f25c;
-  --accent-text: #0a1505;
-  --shell: #15290f;
+  --accent: #a8f03a;
+  --accent-text: #071004;
+  --shell: #0d1a08;
   --shell-text: #f2ffe2;
   --go: #3bd16f;
   --go-text: #04170a;
-  --stop: #ff6b5e;
+  --stop: #ff7a6b;
   --new: #ffd23f;
   --new-text: #2b2200;
   --warn-bg: #3d3a10;
   --error-bg: #401814;
-  --radius: 6px;
+  --radius: 0px;
   --cover: 150px;
   --font: "Segoe UI", "Trebuchet MS", sans-serif;
+  --font-head: Bahnschrift, Eurostile, "Segoe UI", sans-serif;
+  --notch: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
 }
-.topbar { border-bottom: 2px solid var(--accent); }
-.brand { letter-spacing: .08em; color: var(--accent); }
-.nav a[aria-current] { color: var(--accent-text); background: var(--accent); }
-.cover { border-radius: 2px; border-color: var(--line); }
-.blocks i { border-radius: 2px; }
+/* The orb and its rings, fixed behind the page */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 90% 82%, #d9ff6a, #7fd012 4%, rgb(60 130 10 / .7) 13%, rgb(20 60 8 / .45) 30%, transparent 55%),
+    repeating-radial-gradient(circle at 90% 82%, rgb(150 255 40 / .14) 0 2px, transparent 2px 46px),
+    linear-gradient(#030603, #0a1a08);
+}
+body { text-shadow: 0 0 3px #000, 0 0 8px #000; } /* keeps loose text readable over the orb */
+.primary, .nav a[aria-current], .chip[aria-pressed=true], .badge, .tag-new { text-shadow: none; }
+
+.topbar { background: linear-gradient(#1c3312, #060c05); border-bottom: 2px solid var(--accent); box-shadow: 0 0 22px rgb(140 240 40 / .5); }
+.brand { font-family: var(--font-head); font-size: 1.6rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); text-shadow: 0 0 14px rgb(168 240 58 / .8); }
+.nav a[aria-current] { background: var(--accent); color: var(--accent-text); box-shadow: 0 0 14px rgb(168 240 58 / .7); }
+h1, h2 { font-family: var(--font-head); letter-spacing: .06em; text-transform: uppercase; }
+h1 { color: var(--accent); text-shadow: 0 0 14px rgb(168 240 58 / .55), 0 0 4px #000; }
+h1 .tags, h2 .tags { text-transform: none; }
+
+.panel, .option, .texts li, .notice { background-color: var(--surface); background-image: linear-gradient(150deg, #1b3214, #0a140a 45%); }
+.notice-warn { background: var(--warn-bg); }
+.notice-error { background: var(--error-bg); }
+.listbar { margin: -.6rem -.6rem .6rem; padding: .6rem; background: rgb(10 20 10 / .92); border: 1px solid var(--line); }
+button:not([class]), .button:not(.primary), input:not([type=checkbox]), select { background-color: #142a0e; }
+button:hover, .button:hover { box-shadow: 0 0 10px rgb(168 240 58 / .55); }
+.primary { border-radius: 0; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); text-transform: uppercase; letter-spacing: .05em; }
+.primary:focus-visible { clip-path: none; } /* the notch would cut off the focus outline */
+
+/* Notched metal plates that light up */
+.card { padding: 9px; background: linear-gradient(150deg, #22401a, #0a140a 45%); clip-path: var(--notch); }
+.cover { border-color: var(--line); clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px); }
+.cover-tags { top: 15px; left: 15px; }
+.card:hover, .card:focus-within { background: linear-gradient(150deg, #a8f03a, #2f5c12 60%); }
+.card:hover :is(.card-title, .card-meta, .card-info, .tags), .card:focus-within :is(.card-title, .card-meta, .card-info, .tags) { color: #fff; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.card:has(input:checked) { background: var(--accent); }
+.card:has(input:checked) :is(.card-meta, .card-info, .card-title, .tags) { color: var(--accent-text); text-shadow: none; }
+.set-row:hover { outline: 0; box-shadow: inset 0 0 24px rgb(168 240 58 / .3); }
+.selected { box-shadow: 0 0 18px rgb(168 240 58 / .55); }
 /* Pale, so it can't be mistaken for the green of what will be copied. */
 .blocks .used { background: var(--text); border-color: var(--text); }
+.blocks .new { box-shadow: 0 0 8px var(--go); }
