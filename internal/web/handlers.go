@@ -669,6 +669,27 @@ func (s *Server) deleteSet(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/sets", "Set deleted. Your games are untouched.", s.St.DeleteSet(r.PathValue("id")))
 }
 
+// deviceState returns a device's frontend and whether its card is ready. A
+// frontend with a problem stops exports as much as a missing card does.
+func (s *Server) deviceState(d *store.Device) (export.Preset, export.CardState) {
+	p, st := export.GetPreset(s.St.FrontendsDir(), d.Preset), export.Check(s.Cfg, d)
+	if st.OK && p.Problem != "" {
+		st.OK, st.Problem = false, p.Problem
+	}
+	return p, st
+}
+
+// presets lists the frontends to choose from. The current one stays in the list
+// even if its file is gone: otherwise the browser would pick another, and
+// saving the device would quietly switch to it.
+func (s *Server) presets(current string) []export.Preset {
+	ps := export.Presets(s.St.FrontendsDir())
+	if !slices.ContainsFunc(ps, func(p export.Preset) bool { return p.ID == current }) {
+		ps = append(ps, export.GetPreset(s.St.FrontendsDir(), current))
+	}
+	return ps
+}
+
 func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 	type row struct {
 		*store.Device
@@ -678,11 +699,12 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 	}
 	var rows []row
 	for _, d := range s.St.Devices() {
-		p, _ := export.GetPreset(d.Preset)
-		rows = append(rows, row{d, p, export.Check(s.Cfg, d), len(s.St.GamesIn(d.Sets))})
+		p, st := s.deviceState(d)
+		rows = append(rows, row{d, p, st, len(s.St.GamesIn(d.Sets))})
 	}
-	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": export.Presets(), "Sets": s.St.Sets(),
-		"Form": typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}), "Failed": failed(r), "Wrong": wrong(r), "ArtKinds": store.ArtKinds})
+	form := typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"})
+	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": s.presets(form.Preset), "Sets": s.St.Sets(),
+		"Form": form, "Failed": failed(r), "Wrong": wrong(r), "ArtKinds": store.ArtKinds})
 }
 
 // again returns to a form after an error, with what was typed in its address.
@@ -740,10 +762,11 @@ func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
 			return fieldError{"path", "enter a full path, starting with /"}
 		}
 		d.Path = p
-		if _, ok := export.GetPreset(r.FormValue("preset")); !ok {
-			return errors.New("choose a frontend")
+		id := r.FormValue("preset")
+		if p := export.GetPreset(s.St.FrontendsDir(), id); id == "" || p.Problem != "" && id != d.Preset {
+			return fieldError{"preset", "this frontend can't be used. Choose another one"}
 		}
-		d.Preset = r.FormValue("preset")
+		d.Preset = id
 		if k := r.FormValue("art_kind"); slices.Contains(store.ArtKinds, k) {
 			d.ArtKind = k
 		}
@@ -768,8 +791,9 @@ func (s *Server) device(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	p, _ := export.GetPreset(d.Preset)
-	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Form": typed(r, d), "Wrong": wrong(r), "Preset": p, "State": export.Check(s.Cfg, d), "Presets": export.Presets(),
+	p, st := s.deviceState(d)
+	form := typed(r, d)
+	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Form": form, "Wrong": wrong(r), "Preset": p, "State": st, "Presets": s.presets(form.Preset),
 		"Sets": s.St.Sets(), "Count": len(s.St.GamesIn(d.Sets)), "ArtKinds": store.ArtKinds})
 }
 
@@ -903,6 +927,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	var secs []section
 	for _, x := range []section{
 		{"Skipped", "romance didn't write these files or can't export them, so it leaves them as they are. To export one, fix what it says beside it.", export.Conflict, nil, nil, 0},
+		{"Gone from the card", "romance copied these before, but they have been renamed, moved or deleted on the card. They won't be copied again. You can change that in the frontend's settings.", export.Gone, nil, nil, 0},
 		{"Remove", "romance exported these earlier and they are no longer selected.", export.Remove, nil, nil, 0},
 		{"Add", "", export.Add, nil, nil, 0}, {"Update", "", export.Update, nil, nil, 0},
 		{"Already on the card", "Identical files that romance didn't put there. It will never delete them.", export.Present, nil, nil, 0},

@@ -40,7 +40,7 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 - `internal/library`: scanning, multi-disc games, renames, importing existing art
 - `internal/artwork`: checking, saving and converting images
 - `internal/scrape`: `Scraper` interface, sources, name matching, batches
-- `internal/export`: presets, planning (`plan.go`), copying (`apply.go`), card
+- `internal/export`: presets, users' own frontends (`layout.go`), planning (`plan.go`), copying (`apply.go`), card
   identity and manifest (`card.go`)
 - `internal/jobs`: background work and progress
 - `internal/web`: handlers, templates, CSS
@@ -99,6 +99,8 @@ card blocks. Follow these rules when you add or change a page.
 - An export applies only if its plan still has the token the user approved.
   Anything that affects the result must be part of that token.
 - An unreadable or unmounted library must not look like deleted games.
+- A missing or broken frontend file (`Preset.Problem`) must stop an export, never
+  look like an empty one, and never make a device form fall back to another choice.
 - `ErrStop` ends a source for the rest of a batch: use it for quotas and bad
   keys, not for one failed game.
 
@@ -114,3 +116,7 @@ card blocks. Follow these rules when you add or change a page.
   Don't rename them casually.
 - Interface text is plain and short, and says what to do next.
 - Cocoon stays marked `Untested` until someone tries it on a device.
+- Cannoli is only an example in the README, the same as
+  `internal/export/testdata/cannoli.toml`. Once it has been tried on a device, build
+  it in as a ready-made frontend. Check there: a disc folder that already has an
+  `.m3u`, the artwork name it wants for one, and artwork for ROMs in subfolders.

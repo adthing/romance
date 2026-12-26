@@ -84,6 +84,91 @@ removes files listed there that haven't changed since, and never overwrites a
 file it didn't write. ES-DE's `gamelist.xml` is the exception: missing details
 are filled in, and your own edits are kept. BIOS files and saves aren't exported.
 
+### Your own frontend
+
+If yours isn't in the table, open **Devices**, then **Design your own**. You say
+where its ROMs and artwork go and what it calls each console. The page shows where
+some of your own games would end up. Then choose it for a device.
+
+Each one is a `.toml` file in the `frontends` folder inside the data folder. To share
+it, copy the file. Saving on the page rewrites the file, without your comments.
+
+- `roms`: the folder holding the console folders. ROM files always keep their
+  names and subfolders, because save files depend on them.
+- `art`: where each picture goes, without `.png`. It can use `{system}` (the console's
+  folder), `{subfolder}`, `{name}` (the ROM's name) and `{file}` (with its extension).
+  Leave it out for no artwork.
+- `art_format`: `png`, or `original` to keep pictures as downloaded.
+- `art_width`: resize PNG pictures to this many pixels wide.
+- `gone`: what to do when a file romance copied is gone from the card. `leave` doesn't
+  copy it again, for frontends that rename or move games. `copy` does.
+- `[systems]`: the folder for each console, by its ES-DE name. Games for consoles
+  that aren't listed are skipped.
+
+This one is for [Cannoli](https://cannoli.dev). It follows Cannoli's documentation but is
+**untested** on a device. Save it as `cannoli.toml`, and use the Cannoli Root as the
+device's card folder:
+
+```toml
+name = "Cannoli"
+roms = "Roms"
+art = "Art/{system}/{name}"
+art_format = "png"
+gone = "leave"
+
+[systems]
+nes = "NES"
+fds = "FDS"
+gb = "GB"
+gbc = "GBC"
+snes = "SNES"
+virtualboy = "VIRTUALBOY"
+n64 = "N64"
+gba = "GBA"
+pokemini = "POKEMINI"
+nds = "NDS"
+n3ds = "3DS"
+gc = "GC"
+wii = "WII"
+wiiu = "WIIU"
+switch = "NSW"
+sg-1000 = "SG1000"
+mastersystem = "SMS"
+genesis = "MD"
+segacd = "SEGACD"
+gamegear = "GG"
+sega32x = "32X"
+saturn = "SATURN"
+dreamcast = "DC"
+psx = "PS"
+psp = "PSP"
+ps2 = "PS2"
+ps3 = "PS3"
+psvita = "PSVITA"
+atari2600 = "ATARI2600"
+atari5200 = "ATARI5200"
+atari7800 = "ATARI7800"
+atarijaguar = "JAGUAR"
+atarilynx = "LYNX"
+pcengine = "PCE"
+supergrafx = "SUPERGRAFX"
+pcfx = "PCFX"
+ngp = "NGP"
+ngpc = "NGPC"
+neogeo = "NEOGEO"
+wonderswan = "WS"
+wonderswancolor = "WSC"
+arcade = "FBN"
+intellivision = "INTELLIVISION"
+colecovision = "COLECOVISION"
+vectrex = "VECTREX"
+pico8 = "PICO8"
+amiga = "AMIGA"
+dos = "DOS"
+pc = "PC"
+scummvm = "SCUMMVM"
+```
+
 ## Themes
 
 romance looks like a GameCube by default. PS1, PS2, Xbox and Wii styles also
@@ -106,7 +191,7 @@ A theme loads after the default styles.
 - More classes: `.listbar` (the bar above the games, which needs a background
   because games scroll under it), `.cover-tags`, `.card-info`, `.tags`, `.badge`,
   `.tag-new`, `.notice-new`, `.notice-warn`, `.notice-error`, `.texts`,
-  `.set-row` (a set or device).
+  `.set-row` (a set, device or frontend), `.folders` (a frontend's console folders).
 - The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
   `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.
 - `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.
@@ -124,6 +209,6 @@ can copy.
     make sdcard       # a fake NextUI card to export to
     make help         # everything else
 
-To add a source, implement `Scraper` in `internal/scrape`. To add a frontend,
+To add a source, implement `Scraper` in `internal/scrape`. To build in a frontend,
 add a `Preset` in `internal/export/preset.go`. `CLAUDE.md` describes the code
 layout and the rules every change must keep.

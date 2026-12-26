@@ -60,8 +60,12 @@ func (e *Exporter) Apply(ctx context.Context, d *store.Device, token string, h j
 	progress := func(cur string) { h.Progress(int(done/mb), int(max(total/mb, 1)), cur) }
 	copied, removed, failed := 0, 0, 0
 
-	// Forget files that were deleted on the card by someone else.
+	// Forget files that were deleted on the card by someone else, unless the
+	// frontend wants them left that way.
 	for k, w := range m.Files {
+		if _, leave := p.leave[k]; leave {
+			continue
+		}
 		if _, fi := c.resolve(w.Path); fi == nil {
 			delete(m.Files, k)
 		}

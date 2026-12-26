@@ -21,6 +21,7 @@ import (
 
 	"romance/internal/config"
 	"romance/internal/store"
+	"romance/internal/systems"
 )
 
 type Action string
@@ -32,6 +33,7 @@ const (
 	Same     Action = "same"     // already exported
 	Present  Action = "present"  // already on the card, not put there by romance
 	Conflict Action = "conflict" // left alone, needs the user's attention
+	Gone     Action = "gone"     // exported before, but no longer on the card
 )
 
 // Op is one step of a plan.
@@ -62,6 +64,7 @@ type Plan struct {
 	Token    string // changes whenever the plan does
 
 	games    int
+	leave    map[string]string // destinations to remember even if they are gone
 	gamelist map[string]map[string]string
 }
 
@@ -128,9 +131,9 @@ func (e *Exporter) Plan(d *store.Device) (*Plan, error) {
 }
 
 func (e *Exporter) plan(d *store.Device) (*card, *Plan, *manifest, error) {
-	preset, ok := GetPreset(d.Preset)
-	if !ok {
-		return nil, nil, nil, errors.New("choose a frontend for this device")
+	preset := GetPreset(e.St.FrontendsDir(), d.Preset)
+	if preset.Problem != "" {
+		return nil, nil, nil, errors.New(preset.Problem)
 	}
 	if s := Check(e.Cfg, d); !s.OK {
 		if s.Setup {
@@ -155,6 +158,12 @@ func (e *Exporter) plan(d *store.Device) (*card, *Plan, *manifest, error) {
 		return nil, nil, nil, err
 	}
 	h := sha256.New()
+	if l := preset.layout; l != nil {
+		fmt.Fprintf(h, "%+v\n", *l)
+		if l.Gone == GoneLeave {
+			pl.p.leave = pl.want
+		}
+	}
 	for _, o := range pl.p.Ops {
 		fmt.Fprintf(h, "%s|%s|%d|%s|%x\n", o.Action, o.Dest, o.Size, o.stamp, o.gamelist)
 	}
@@ -180,8 +189,14 @@ func (pl *planner) run(games []*store.Game) error {
 	}
 	existing := pl.c.folders(pl.preset.romDir)
 	bySystem := map[string][]*store.Game{}
+	unsupported := map[string][]*store.Game{}
 	for _, g := range games {
 		folder := pl.preset.folder(g, existing)
+		if folder == "" && pl.preset.layout != nil {
+			unsupported[g.System] = append(unsupported[g.System], g)
+			continue
+		}
+		gone := false
 		for _, f := range g.Files {
 			dest := pl.preset.dest(g, folder, f.Path)
 			op := Op{Dest: dest, Size: f.Size, Game: g.Title(), GameID: g.ID, System: g.System, src: pl.e.Abs(f.Path), stamp: fmt.Sprintf("%s|%d|%d", f.Path, f.Size, f.MTime.Unix())}
@@ -195,6 +210,11 @@ func (pl *planner) run(games []*store.Game) error {
 				continue
 			}
 			pl.add(op)
+			gone = gone || pl.p.Ops[len(pl.p.Ops)-1].Action == Gone
+		}
+		if l := pl.preset.layout; l != nil {
+			pl.addLayoutArt(g, l, folder, gone)
+			continue
 		}
 		if pl.preset.esde {
 			bySystem[g.System] = append(bySystem[g.System], g)
@@ -221,8 +241,55 @@ func (pl *planner) run(games []*store.Game) error {
 			}
 		}
 	}
+	pl.warnUnsupported(unsupported)
 	pl.removals()
 	return nil
+}
+
+// addLayoutArt adds the picture for a user's own frontend. If the ROM was moved
+// on the card, the picture may have moved with it, so it is left alone too.
+func (pl *planner) addLayoutArt(g *store.Game, l *Layout, folder string, gone bool) {
+	a := g.Pick(pl.d.ArtKind)
+	if a == nil && pl.d.ArtKind != store.BoxArt {
+		a = g.Pick(store.BoxArt)
+	}
+	if a == nil || l.Art == "" {
+		return
+	}
+	dest := l.artPath(g, folder, pl.preset.artExt(a))
+	if gone {
+		if _, taken := pl.want[key(dest)]; !taken {
+			pl.want[key(dest)] = g.Title()
+		}
+		return
+	}
+	pl.addArt(g, a, dest)
+}
+
+// warnUnsupported names the systems this frontend has no folder for, and says
+// if that removes games from the card.
+func (pl *planner) warnUnsupported(bySystem map[string][]*store.Game) {
+	exported := map[string]bool{} // library paths
+	for _, w := range pl.m.Files {
+		src := w.Src
+		for range 2 { // cut the size and time
+			src = src[:max(strings.LastIndexByte(src, '|'), 0)]
+		}
+		exported[src] = true
+	}
+	for _, sys := range slices.Sorted(mapKeys(bySystem)) {
+		n := 0
+		for _, g := range bySystem[sys] {
+			if slices.ContainsFunc(g.Files, func(f store.File) bool { return exported[f.Path] }) {
+				n++
+			}
+		}
+		msg := fmt.Sprintf("%s has no folder for %s, so its games are skipped (%d selected).", pl.preset.Name, systems.Name(sys), len(bySystem[sys]))
+		if n > 0 {
+			msg += fmt.Sprintf(" Those exported earlier will be removed from the card (%d).", n)
+		}
+		pl.p.Warnings = append(pl.p.Warnings, msg)
+	}
 }
 
 func mapKeys[V any](m map[string]V) func(func(string) bool) {
@@ -257,6 +324,10 @@ func (pl *planner) addArt(g *store.Game, a *store.Candidate, dest string) {
 
 // add decides what to do for one file.
 func (pl *planner) add(op Op) {
+	if reserved(op.Dest) {
+		pl.keep(op, "romance keeps its own files in this folder")
+		return
+	}
 	if why := badName(op.Dest); why != "" {
 		pl.keep(op, why)
 		return
@@ -275,6 +346,8 @@ func (pl *planner) add(op Op) {
 	op.existing = name
 	w, ours := pl.m.Files[key(op.Dest)]
 	switch {
+	case fi == nil && ours && pl.preset.layout != nil && pl.preset.layout.Gone == GoneLeave:
+		op.Action = Gone
 	case fi == nil:
 		op.Action = Add
 	case !fi.Mode().IsRegular():

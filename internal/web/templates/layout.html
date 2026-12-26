@@ -16,7 +16,7 @@
   <nav class="nav">
     <a href="/" {{if or (eq .Nav "games") (eq .Nav "game") (eq .Nav "covers")}}aria-current="page"{{end}}>Games</a>
     <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
-    <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview")}}aria-current="page"{{end}}>Devices</a>
+    <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview") (eq .Nav "frontends") (eq .Nav "frontend")}}aria-current="page"{{end}}>Devices</a>
     <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>
     <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
   </nav>
@@ -48,7 +48,7 @@
 {{define "device-fields"}}
 <label class="field">Name <input name="name" required value="{{.Form.Name}}" placeholder="Trimui Brick"{{with index $.Wrong "name"}} aria-invalid="true" aria-describedby="name-error" autofocus{{end}}>{{with index $.Wrong "name"}}<span class="field-error" id="name-error" role="alert">{{.}}</span>{{end}}</label>
 <label class="field">Card folder <input name="path" required value="{{.Form.Path}}" placeholder="/media/you/SDCARD" spellcheck="false"{{with index $.Wrong "path"}} aria-invalid="true" aria-describedby="path-error" autofocus{{end}}>{{with index $.Wrong "path"}}<span class="field-error" id="path-error" role="alert">{{.}}</span>{{end}}</label>
-<label class="field">Frontend <select name="preset">{{range .Presets}}<option {{if .AllArt}}data-all-art {{end}}value="{{.ID}}" {{if eq .ID $.Form.Preset}}selected{{end}}>{{.Name}}{{if .Untested}} (untested){{end}}</option>{{end}}</select></label>
+<label class="field">Frontend <select name="preset"{{with index $.Wrong "preset"}} aria-invalid="true" aria-describedby="preset-error" autofocus{{end}}>{{range .Presets}}<option {{if .AllArt}}data-all-art {{end}}value="{{.ID}}" {{if eq .ID $.Form.Preset}}selected{{end}}>{{.Name}}{{if .Problem}} (can't be used){{else if .Untested}} (untested){{end}}</option>{{end}}</select>{{with index $.Wrong "preset"}}<span class="field-error" id="preset-error" role="alert">{{.}}</span>{{end}}</label>
 <label class="field art-kind">Artwork <select name="art_kind">{{range .ArtKinds}}<option value="{{.}}" {{if eq . $.Form.ArtKind}}selected{{end}}>{{kind .}}</option>{{end}}</select></label>
 <fieldset class="choices"><legend>Sets to export</legend>
 {{range .Sets}}<label><input type="checkbox" name="set" value="{{.ID}}" {{if has $.Form.Sets .ID}}checked{{end}}> {{.Name}}</label>

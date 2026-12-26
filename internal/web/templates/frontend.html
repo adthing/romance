@@ -1,0 +1,30 @@
+{{define "folders"}}<div class="folders">{{range .Fields}}{{$n := printf "systems.%s" .ID}}{{$wrong := index $.Wrong $n}}<label>{{.Name}} <input name="{{$n}}" value="{{.Folder}}" spellcheck="false" autocapitalize="off"{{if $wrong}} aria-invalid="true" aria-describedby="{{$n}}-error" autofocus{{end}}>{{with $wrong}}<span class="field-error" id="{{$n}}-error" role="alert">{{.}}</span>{{end}}</label>
+{{end}}</div>{{end}}
+
+{{define "content"}}
+<h1>{{.P.Name}}</h1>
+<p class="muted">{{if .UsedBy}}Used by {{range $i, $d := .UsedBy}}{{if $i}}, {{end}}<a href="/devices/{{.ID}}">{{.Name}}</a>{{end}}{{else}}To use it, choose it for a <a href="/devices">device</a>{{end}}. Saved in <code>{{.Dir}}/{{.File}}.toml</code></p>
+{{if .Unreadable}}<p class="notice notice-error">{{sentence .P.Problem}}. Fix the file in a text editor, then reload this page.</p>
+{{else}}
+{{with .Examples}}<section class="panel"><h2>Where your games would go</h2>
+<ul class="rows">{{range .}}<li><span>{{template "title" .Title}}<br><span class="path muted">{{.ROM}}</span>{{with .Art}}<br><span class="path muted">{{.}}</span>{{end}}</span></li>{{end}}</ul></section>{{end}}
+<form class="panel" method="post" action="/frontends/{{.File}}">
+  <input type="hidden" name="sum" value="{{.Sum}}">
+  <h2>Settings</h2>
+  <label class="field">Name <input name="name" required value="{{.L.Name}}"{{with index $.Wrong "name"}} aria-invalid="true" aria-describedby="name-error" autofocus{{end}}>{{with index $.Wrong "name"}}<span class="field-error" id="name-error" role="alert">{{.}}</span>{{end}}</label>
+  <label class="field">ROM folder <input name="roms" value="{{.L.ROMs}}" placeholder="Top of the card" spellcheck="false" autocapitalize="off"{{with index $.Wrong "roms"}} aria-invalid="true" aria-describedby="roms-error" autofocus{{end}}>{{with index $.Wrong "roms"}}<span class="field-error" id="roms-error" role="alert">{{.}}</span>{{end}}<small>The console's folder goes inside it. ROM files keep their names and subfolders.</small></label>
+  <label class="field">Artwork <input name="art" value="{{.L.Art}}" placeholder="No artwork" spellcheck="false" autocapitalize="off"{{with index $.Wrong "art"}} aria-invalid="true" aria-describedby="art-error" autofocus{{end}}>{{with index $.Wrong "art"}}<span class="field-error" id="art-error" role="alert">{{.}}</span>{{end}}<small><code>{system}</code> is the console's folder, <code>{subfolder}</code> the ROM's subfolder, <code>{name}</code> the ROM's name and <code>{file}</code> its name with the extension. Leave out <code>.png</code>: romance adds it.</small></label>
+  <label class="field">Picture format <select name="art_format"{{with index $.Wrong "art_format"}} aria-invalid="true" aria-describedby="format-error" autofocus{{end}}><option value="png">PNG</option><option value="original" {{if eq .L.ArtFormat "original"}}selected{{end}}>As downloaded (PNG, JPEG, WebP or GIF)</option></select>{{with index $.Wrong "art_format"}}<span class="field-error" id="format-error" role="alert">{{.}}</span>{{end}}</label>
+  <label class="field">Picture width in pixels <input name="art_width" inputmode="numeric" value="{{.Width}}" placeholder="Keep the size"{{with index $.Wrong "art_width"}} aria-invalid="true" aria-describedby="width-error" autofocus{{end}}>{{with index $.Wrong "art_width"}}<span class="field-error" id="width-error" role="alert">{{.}}</span>{{end}}</label>
+  <label class="field">If an exported file is gone from the card <select name="gone"{{with index $.Wrong "gone"}} aria-invalid="true" aria-describedby="gone-error" autofocus{{end}}><option value="leave">Leave it, and say so in the preview</option><option value="copy" {{if eq .L.Gone "copy"}}selected{{end}}>Copy it again</option></select>{{with index $.Wrong "gone"}}<span class="field-error" id="gone-error" role="alert">{{.}}</span>{{end}}<small>Choose “Leave it” if the frontend renames or moves games, or you would get them twice.</small></label>
+  <h2>Console folders</h2>
+  <p class="muted">Leave a console empty if the frontend doesn't support it. Its games are then skipped, and removed from the card if romance exported them before.</p>
+  {{with index $.Wrong "systems"}}<p class="field-error" role="alert">{{.}}</p>{{end}}
+  {{with .Here}}{{template "folders" dict "Fields" . "Wrong" $.Wrong}}{{end}}
+  <details class="group" {{if .OpenOthers}}open{{end}}><summary>Consoles you have no games for <span class="count">{{len .Others}}</span></summary>
+  {{template "folders" dict "Fields" .Others "Wrong" $.Wrong}}</details>
+  <button class="primary">Save</button>
+</form>
+{{end}}
+{{if not .UsedBy}}<form method="post" action="/frontends/{{.File}}/delete" data-confirm="Delete this frontend? Cards you exported to are left as they are."><button class="danger">Delete frontend</button></form>{{end}}
+{{end}}
