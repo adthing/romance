@@ -68,6 +68,25 @@ var all = []System{
 	{"pet", "Commodore PET", []string{"PET"}, "Commodore - PET", 0, 0, "Commodore PET"},
 	{"pico8", "Pico-8", []string{"P8"}, "", 0, 234, "PICO-8"},
 	{"doom", "Doom", []string{"PRBOOM"}, "DOOM", 0, 0, ""},
+	{"n3ds", "Nintendo 3DS", []string{"3DS"}, "Nintendo - Nintendo 3DS", 37, 17, "Nintendo 3DS"},
+	{"gc", "Nintendo GameCube", []string{"GC"}, "Nintendo - GameCube", 21, 13, "Nintendo GameCube"},
+	{"wii", "Nintendo Wii", []string{"WII"}, "Nintendo - Wii", 5, 16, "Nintendo Wii"},
+	{"wiiu", "Nintendo Wii U", []string{"WIIU"}, "Nintendo - Wii U", 41, 18, "Nintendo Wii U"},
+	{"switch", "Nintendo Switch", []string{"NSW"}, "", 130, 225, "Nintendo Switch"},
+	{"ps2", "Sony PlayStation 2", []string{"PS2"}, "Sony - PlayStation 2", 8, 58, "Sony Playstation 2"},
+	{"ps3", "Sony PlayStation 3", []string{"PS3"}, "Sony - PlayStation 3", 9, 59, "Sony Playstation 3"},
+	{"psvita", "Sony PlayStation Vita", []string{"PSVITA"}, "Sony - PlayStation Vita", 46, 62, "Sony Playstation Vita"},
+	{"supergrafx", "PC Engine SuperGrafx", []string{"SUPERGRAFX"}, "NEC - PC Engine SuperGrafx", 128, 105, "PC Engine SuperGrafx"},
+	{"pcfx", "NEC PC-FX", []string{"PCFX"}, "NEC - PC-FX", 274, 72, "NEC PC-FX"},
+	{"neogeo", "Neo Geo", []string{"NEOGEO"}, "SNK - Neo Geo", 80, 142, "SNK Neo Geo AES"},
+	{"wonderswan", "WonderSwan", []string{"WS"}, "Bandai - WonderSwan", 57, 45, "WonderSwan"},
+	{"wonderswancolor", "WonderSwan Color", []string{"WSC"}, "Bandai - WonderSwan Color", 123, 46, "WonderSwan Color"},
+	{"atarijaguar", "Atari Jaguar", []string{"JAGUAR"}, "Atari - Jaguar", 62, 27, "Atari Jaguar"},
+	{"intellivision", "Intellivision", []string{"INTELLIVISION"}, "Mattel - Intellivision", 67, 115, "Mattel Intellivision"},
+	{"vectrex", "Vectrex", []string{"VECTREX"}, "GCE - Vectrex", 70, 102, "GCE Vectrex"},
+	{"dos", "DOS", []string{"DOS"}, "DOS", 13, 135, "MS-DOS"},
+	{"pc", "IBM PC", []string{"PC"}, "DOS", 13, 135, "MS-DOS"},
+	{"scummvm", "ScummVM", []string{"SCUMMVM"}, "ScummVM", 0, 123, "ScummVM"},
 }
 
 // Other ES-DE folder names for the same consoles.
@@ -75,6 +94,7 @@ var aliases = map[string]string{
 	"megadrive": "genesis", "sfc": "snes", "famicom": "nes", "tg16": "pcengine",
 	"megacd": "segacd", "fbneo": "arcade", "mame": "arcade", "pico-8": "pico8",
 	"supergb": "sgb", "snesna": "snes", "msx1": "msx", "sega32xna": "sega32x",
+	"3ds": "n3ds", "gamecube": "gc", "ngc": "gc", "jaguar": "atarijaguar",
 }
 
 var (
@@ -111,6 +131,8 @@ var short = map[string]string{
 	"mastersystem": "Master System", "genesis": "Genesis", "gamegear": "Game Gear", "sega32x": "32X", "sg-1000": "SG-1000",
 	"saturn": "Saturn", "dreamcast": "Dreamcast", "psx": "PS1", "psp": "PSP", "pcengine": "TG-16", "ngp": "NGP", "ngpc": "NGPC",
 	"atarilynx": "Lynx", "msx": "MSX", "amstradcpc": "CPC", "c64": "C64", "c128": "C128", "vic20": "VIC-20", "plus4": "Plus/4", "pet": "PET",
+	"n3ds": "3DS", "gc": "GameCube", "wii": "Wii", "wiiu": "Wii U", "switch": "Switch", "ps2": "PS2", "ps3": "PS3", "psvita": "Vita",
+	"supergrafx": "SuperGrafx", "pcfx": "PC-FX", "wonderswancolor": "WS Color", "atarijaguar": "Jaguar", "pc": "PC",
 }
 
 // Short returns a short name, or the full one if there is none.

@@ -37,7 +37,7 @@ type launchBox struct {
 
 const (
 	launchBoxMaxAge  = 30 * 24 * time.Hour
-	launchBoxVersion = 1 // raise when the saved files change
+	launchBoxVersion = 2 // raise when the saved files change, or a console is added
 )
 
 type launchBoxInfo struct {

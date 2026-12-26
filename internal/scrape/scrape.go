@@ -150,6 +150,12 @@ func (m *Manager) query(g *store.Game, text string) Query {
 			q.Systems = append(q.Systems, s)
 		}
 	}
+	// Neo Geo ROMs are often named as in arcade sets.
+	if g.System == "neogeo" {
+		if s, ok := systems.Get("arcade"); ok {
+			q.Systems = append(q.Systems, s)
+		}
+	}
 	q.Hashes = func() (store.Hashes, error) { return m.hashes(g) }
 	return q
 }

@@ -35,6 +35,10 @@ Both layouts work, with or without a `Roms` folder on top:
 Existing artwork is imported as your first choice. A folder with a `.cue` or
 `.m3u` counts as one game.
 
+For DOS, IBM PC, ScummVM, Wii U, PS3 and PS Vita, each game must be a single file,
+such as a `.zip` or `.wua`. Folders of loose game files are skipped, and the scan
+says which.
+
 ## Sources
 
 | Source | Finds | Key |

@@ -1,6 +1,7 @@
 package library
 
 import (
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -37,8 +38,47 @@ var (
 	mdText    = regexp.MustCompile(`^(readme|license|licence|changelog|changes|notes|credits|contributing)\b`)
 )
 
+// Games for these systems are often folders of loose files, which would each
+// look like a game. Only these single files are used; the rest is reported.
+var singleFiles = map[string][]string{
+	"dos":     {".zip", ".7z", ".dosz", ".iso", ".img", ".chd", ".cue", ".bin", ".m3u"},
+	"pc":      {".zip", ".7z", ".dosz", ".iso", ".img", ".chd", ".cue", ".bin", ".m3u"},
+	"scummvm": {".zip", ".7z"},
+	"wiiu":    {".wua", ".wud", ".wux", ".wuhb"},
+	"ps3":     {".iso", ".pkg"},
+	"psvita":  {".vpk", ".pkg", ".zip", ".psvita"},
+}
+
+// loose reports whether a file is part of a game made of loose files.
+func (w *walker) loose(name string) bool {
+	return singleFiles[w.system] != nil && !w.isROM(name) && !ignoredExt[strings.ToLower(path.Ext(name))]
+}
+
+// looseGame reports whether a folder holds such a game, at any depth.
+func (w *walker) looseGame(rel string) bool {
+	found := false
+	filepath.WalkDir(filepath.Join(w.root, filepath.FromSlash(rel)), func(_ string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil: // walk reports it
+			return nil
+		case strings.HasPrefix(d.Name(), ".") || d.IsDir() && ignoredDirs[strings.ToLower(d.Name())]:
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+		case !d.IsDir() && w.loose(d.Name()):
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
 func (w *walker) isROM(name string) bool {
 	l := strings.ToLower(name)
+	if exts := singleFiles[w.system]; exts != nil {
+		return slices.Contains(exts, path.Ext(l))
+	}
 	if path.Ext(l) == ".md" {
 		return mdSystems[w.system] && !mdText.MatchString(l)
 	}
@@ -178,9 +218,15 @@ func (w *walker) walk(rel string, top bool) ([]entry, error) {
 		if !used[n] && w.isROM(n) {
 			p := path.Join(rel, n)
 			out = append(out, entry{path: p, launch: p, files: []store.File{l.files[n]}})
+		} else if top && !used[n] && w.loose(n) {
+			w.problem(path.Join(rel, n) + ": skipped, because this system needs each game in a single file, such as " + singleFiles[w.system][0])
 		}
 	}
 	for _, d := range l.dirs {
+		if top && singleFiles[w.system] != nil && w.looseGame(path.Join(rel, d)) {
+			w.problem(path.Join(rel, d) + ": skipped, because it holds loose game files. This system needs each game in a single file, such as " + singleFiles[w.system][0])
+			continue
+		}
 		sub, err := w.walk(path.Join(rel, d), false)
 		if err != nil {
 			w.problem(path.Join(rel, d) + ": " + reason(err))

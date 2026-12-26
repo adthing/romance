@@ -184,3 +184,37 @@ func TestLargeLibrary(t *testing.T) {
 		t.Logf("%d games: first scan %v, rescan %v, startup %v", n, t1.Sub(t0), t2.Sub(t1), time.Since(t2))
 	}
 }
+
+func TestLooseGameFiles(t *testing.T) {
+	lib := t.TempDir()
+	put(t, lib+"/dos/Doom.zip", "d")
+	put(t, lib+"/dos/setup.exe", "s")
+	put(t, lib+"/dos/readme.txt", "r")
+	put(t, lib+"/dos/Quake/quake.exe", "q")
+	put(t, lib+"/dos/Quake/id1/pak0.bin", "p")
+	put(t, lib+"/dos/Shooters/Heretic.zip", "h")
+	put(t, lib+"/dos/Myst/Myst.cue", `FILE "Myst.bin" BINARY`)
+	put(t, lib+"/dos/Myst/Myst.bin", "m")
+	put(t, lib+"/wiiu/Zelda.wua", "z")
+	put(t, lib+"/wiiu/Mario/code/game.rpx", "m")
+	put(t, lib+"/wiiu/Mario/content/a.pack", "m")
+	put(t, lib+"/ps2/Ico.iso", "i")
+	l, st := open(t, lib)
+	r := scan(t, l)
+	g := byPath(st)
+	for _, p := range []string{"dos/Doom.zip", "dos/Shooters/Heretic.zip", "dos/Myst", "wiiu/Zelda.wua", "ps2/Ico.iso"} {
+		if g[p] == nil {
+			t.Error("missing", p)
+		}
+	}
+	if len(g) != 5 {
+		t.Errorf("%d games: %v", len(g), g)
+	}
+	if m := g["dos/Myst"]; m != nil && len(m.Files) != 2 {
+		t.Errorf("%+v", m)
+	}
+	said := strings.Join(r.Problems, "\n")
+	if len(r.Problems) != 3 || !strings.Contains(said, "dos/setup.exe") || !strings.Contains(said, "dos/Quake") || !strings.Contains(said, "wiiu/Mario") {
+		t.Error(r.Problems)
+	}
+}

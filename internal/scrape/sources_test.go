@@ -128,7 +128,8 @@ const launchBoxXML = `<?xml version="1.0" standalone="yes"?><LaunchBox>
 
 func TestLaunchBox(t *testing.T) {
 	w := newWorld(t, game("ab01", "gb", "Tetris (U).gb"), game("ab02", "gb", "Starwing (Europe).gb"), game("ab03", "gb", "Nothing.gb"),
-		game("ab04", "arcade", "sf2.zip"), game("ab05", "gb", "Odd name.gb"), game("ab06", "gb", "(J).gb"))
+		game("ab04", "arcade", "sf2.zip"), game("ab05", "gb", "Odd name.gb"), game("ab06", "gb", "(J).gb"),
+		game("ab07", "neogeo", "sf2.zip"))
 	ctx := context.Background()
 	data := zipped(t, "Metadata.xml", launchBoxXML, "Mame.xml", `<LaunchBox><MameFile><FileName>sf2</FileName><Name>Street Fighter II: The World Warrior (World 910522)</Name></MameFile></LaunchBox>`)
 	full, checks, broken := 0, 0, false
@@ -183,6 +184,9 @@ func TestLaunchBox(t *testing.T) {
 	}
 	if w.m.Run(ctx, l, "ab04", ""); w.get("ab04").Title() != "Street Fighter II: The World Warrior" {
 		t.Error("arcade:", w.get("ab04").Title())
+	}
+	if w.m.Run(ctx, l, "ab07", ""); w.get("ab07").Title() != "Street Fighter II: The World Warrior" {
+		t.Error("Neo Geo with an arcade name:", w.get("ab07").Title())
 	}
 	if n, _ := w.m.Run(ctx, l, "ab03", "wing"); n != 3 {
 		t.Error("manual search found", n)
