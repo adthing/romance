@@ -101,9 +101,10 @@ func (b Batch) skip(l store.Lookup, asked bool) bool {
 
 func (m *Manager) runBatch(ctx context.Context, b Batch, h jobs.Handle) error {
 	stopped := map[string]bool{}
-	var found, nothing, skipped, failed int
+	var found, nothing, skipped, failed, review int
 	defer func() {
 		h.Message(fmt.Sprintf("%d with new results, %d with none, %d asked recently, %d failed", found, nothing, skipped, failed))
+		h.Review(review)
 	}()
 	for i, id := range b.Games {
 		g, ok := m.st.Game(id)
@@ -135,6 +136,11 @@ func (m *Manager) runBatch(ctx context.Context, b Batch, h jobs.Handle) error {
 			if errors.Is(err, ErrStop) {
 				stopped[sid] = true
 				h.Problem("%s was skipped for the rest of this batch", s.Name())
+			}
+		}
+		if news > 0 {
+			if g, ok := m.st.Game(id); ok && g.Review {
+				review++
 			}
 		}
 		switch {

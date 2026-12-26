@@ -1,0 +1,23 @@
+{{define "content"}}
+<h1>Compare covers</h1>
+<form class="toolbar" method="get" action="/covers">
+  <select name="system" aria-label="System" data-submit><option value="">All systems</option>{{range .Systems}}<option value="{{.ID}}" {{if eq .ID $.System}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+  <select name="region" aria-label="Region" data-submit>{{range .Regions}}<option value="{{.Code}}" {{if eq .Code $.Region}}selected{{end}}>{{.Name}} covers</option>{{end}}</select>
+  <button>Show</button>
+  <span class="muted">{{plural .Matches "game" "games"}}</span>
+</form>
+{{range .Rows}}{{$row := .}}<section id="g-{{.Game.ID}}" class="panel">
+  <h2><a href="/games/{{.Game.ID}}#boxart">{{.Game.Title}}</a> <small>{{system .Game.System}}</small></h2>
+  <ul class="options">
+  {{if not .Used}}<li class="option"><span class="cover-empty">No cover chosen</span></li>{{end}}
+  {{range .Covers}}<li class="option{{if eq .ID $row.Used}} selected{{end}}">
+    <img src="/games/{{$row.Game.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
+    <span class="option-title" title="{{.Title}}">{{.Title}}</span>
+    <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
+    {{if eq .ID $row.Used}}<span class="in-use">In use</span>{{else}}<form method="post" action="/games/{{$row.Game.ID}}/select"><input type="hidden" name="kind" value="boxart"><input type="hidden" name="candidate" value="{{.ID}}"><input type="hidden" name="back" value="{{$.Here}}#g-{{$row.Game.ID}}"><button>Use this</button></form>{{end}}
+  </li>{{end}}</ul>
+</section>
+{{else}}<p class="empty">{{if .All}}No covers to compare yet.{{else}}No {{.RegionName}} covers found yet.{{end}} <a href="/?system={{.System}}">Find artwork</a> for these games first.</p>{{end}}
+{{template "pager" .}}
+{{if and .Without .All}}<p class="muted">{{plural .Without "other game has" "other games have"}} nothing to compare yet. <a href="/?system={{.System}}">Find artwork</a> to get more covers.</p>{{else if .Without}}<p class="muted">{{plural .Without "other game has" "other games have"}} no {{.RegionName}} cover yet. Open a game and search for the title it had there, or add ScreenScraper keys in <a href="/settings">Settings</a> and scrape again.</p>{{end}}
+{{end}}

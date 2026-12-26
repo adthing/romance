@@ -25,6 +25,7 @@ type Status struct {
 	Current        string
 	Message        string
 	Problems       []string
+	Review         int // games with new choices to look at
 	Started, Ended time.Time
 }
 
@@ -69,6 +70,13 @@ func (h Handle) Message(s string) {
 	h.m.mu.Lock()
 	defer h.m.mu.Unlock()
 	h.j.Message = s
+}
+
+// Review says how many games got new choices that weren't picked for the user.
+func (h Handle) Review(n int) {
+	h.m.mu.Lock()
+	defer h.m.mu.Unlock()
+	h.j.Review = n
 }
 
 type Manager struct {
