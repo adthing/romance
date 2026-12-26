@@ -16,16 +16,11 @@
     {{end}}{{end}}
     {{if .Sets}}<div class="chips"><span class="muted">Sets</span>
     {{range .Sets}}<form method="post" action="/sets/{{.ID}}/game"><input type="hidden" name="game" value="{{$g.ID}}"><input type="hidden" name="back" value="/games/{{$g.ID}}">{{if not .In}}<input type="hidden" name="in" value="1">{{end}}<button class="chip" aria-pressed="{{.In}}">{{.Name}}</button></form>{{end}}</div>{{end}}
+    <p><a class="button" href="#find">Find more choices</a></p>
   </div>
 </div>
 
-<form class="panel search" method="post" action="/games/{{$g.ID}}/search">
-  <h2>Find more</h2>
-  <label class="field">Search for <input name="text" value="{{.Text}}"></label>
-  {{template "scrapers" .Scrapers}}
-  <button data-busy="Searching…">Search</button>
-</form>
-{{if $g.Review}}<form class="notice" method="post" action="/games/{{$g.ID}}/reviewed">There are new choices below. <button>Keep my current choices</button></form>{{end}}
+{{if $g.Review}}<form class="notice notice-new" method="post" action="/games/{{$g.ID}}/reviewed">There are new choices below. <button>Keep my current choices</button></form>{{end}}
 
 {{range .Kinds}}{{$k := .}}
 <section id="{{.Kind}}" class="picker">
@@ -35,7 +30,7 @@
     <strong>{{.Title}}</strong> <span class="muted">{{source .Source}}{{with .Meta.Released}} · {{.}}{{end}}</span>
     <p class="clamp">{{.Meta.Description}}</p>
     {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}</li>
-  {{else}}<li class="muted">None found yet.</li>{{end}}</ul>
+  {{end}}</ul>
   {{else}}
   <ul class="options">{{range .Candidates}}<li class="option{{if and $k.Selected (eq .ID $k.Selected.ID)}} selected{{end}}">
     <img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
@@ -43,18 +38,28 @@
     <span class="muted">{{source .Source}}{{with .Region}} · {{.}}{{end}}</span>
     <span class="muted" data-info>{{imageInfo .}}</span>
     {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}
-  </li>{{else}}<li class="muted">None found yet.</li>{{end}}</ul>
+  </li>{{end}}</ul>
   {{end}}
   {{if .Selected}}<form method="post" action="/games/{{$g.ID}}/select"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="candidate" value=""><button class="quiet">Use none</button></form>{{end}}
 </section>
 {{end}}
 
+{{if .None}}<p class="muted">Nothing found yet for: {{range $i, $k := .None}}{{if $i}}, {{end}}{{kind $k}}{{end}}.</p>{{end}}
+
+<div class="columns" id="find">
+<form class="panel search" method="post" action="/games/{{$g.ID}}/search">
+  <h2>Find more choices</h2>
+  <label class="field">Search for <input name="text" value="{{.Text}}"></label>
+  {{template "scrapers" .Scrapers}}
+  <button data-busy="Searching…">Search</button>
+</form>
 <form class="panel" method="post" action="/games/{{$g.ID}}/upload" enctype="multipart/form-data">
   <h2>Add your own image</h2>
   <label class="field">Type <select name="kind">{{range .ArtKinds}}<option value="{{.}}">{{kind .}}</option>{{end}}</select></label>
   <label class="field">Image <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
   <button>Add image</button>
 </form>
+</div>
 
 {{if .History}}<details class="panel"><summary>Past choices</summary>
 <ul class="history">{{range .History}}{{$c := $g.Candidate .Candidate}}<li>

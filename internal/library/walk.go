@@ -31,8 +31,17 @@ var ignoredExt = map[string]bool{
 // Folders that hold frontend data rather than games.
 var ignoredDirs = map[string]bool{"media": true, "images": true, "videos": true, "manuals": true, "downloaded_media": true}
 
-func isROM(name string) bool {
+// Mega Drive games can end in .md, which is Markdown anywhere else.
+var (
+	mdSystems = map[string]bool{"genesis": true, "sega32x": true, "segacd": true}
+	mdText    = regexp.MustCompile(`^(readme|license|licence|changelog|changes|notes|credits|contributing)\b`)
+)
+
+func (w *walker) isROM(name string) bool {
 	l := strings.ToLower(name)
+	if path.Ext(l) == ".md" {
+		return mdSystems[w.system] && !mdText.MatchString(l)
+	}
 	return strings.HasSuffix(l, ".p8.png") || !ignoredExt[path.Ext(l)]
 }
 
@@ -100,6 +109,7 @@ func (w *walker) list(rel string) (listing, error) {
 
 type walker struct {
 	root     string
+	system   string // ID of the system whose folder is being read
 	problems []string
 	failed   []string // folders that could not be read
 }
@@ -165,7 +175,7 @@ func (w *walker) walk(rel string, top bool) ([]entry, error) {
 		}
 	}
 	for _, n := range l.names {
-		if !used[n] && isROM(n) {
+		if !used[n] && w.isROM(n) {
 			p := path.Join(rel, n)
 			out = append(out, entry{path: p, launch: p, files: []store.File{l.files[n]}})
 		}
@@ -227,7 +237,7 @@ func find(ref string, l listing) (actual, warning string) {
 func (w *walker) discFolder(rel, main string, l listing) entry {
 	e := entry{path: rel, isDir: true, launch: path.Join(rel, main)}
 	for _, n := range l.names {
-		if ext := strings.ToLower(path.Ext(n)); isROM(n) {
+		if ext := strings.ToLower(path.Ext(n)); w.isROM(n) {
 			e.files = append(e.files, l.files[n])
 			if ext == ".cue" || ext == ".m3u" {
 				for _, ref := range references(filepath.Join(w.root, filepath.FromSlash(rel), n)) {
@@ -257,7 +267,7 @@ func (w *walker) addTree(e *entry, rel string) {
 		return
 	}
 	for _, n := range l.names {
-		if isROM(n) {
+		if w.isROM(n) {
 			e.files = append(e.files, l.files[n])
 		}
 	}

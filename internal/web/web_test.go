@@ -169,6 +169,74 @@ func TestCompareCovers(t *testing.T) {
 	}
 }
 
+func TestFormsKeepWhatWasTyped(t *testing.T) {
+	s, h := newServer(t)
+	follow := func(to string, v url.Values) string {
+		t.Helper()
+		l := do(h, "POST", to, v).Header().Get("Location")
+		if !strings.Contains(l, "error=") {
+			t.Fatal("no error:", l)
+		}
+		return do(h, "GET", l, nil).Body.String()
+	}
+	bad := url.Values{"name": {"My <Brick>"}, "path": {"not/full"}, "preset": {"esde"}, "art_kind": {store.Logo}}
+	d, err := s.St.UpdateDevice("", func(d *store.Device) error { d.Name, d.Path, d.Preset = "Saved", "/x", "nextui"; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, to := range []string{"/devices", "/devices/" + d.ID} {
+		b := follow(to, bad)
+		for _, want := range []string{`value="My &lt;Brick&gt;"`, `value="not/full"`, `value="esde" selected`, `value="` + store.Logo + `" selected`} {
+			if !strings.Contains(b, want) {
+				t.Errorf("%s lost %s", to, want)
+			}
+		}
+	}
+	if d, _ := s.St.Device(d.ID); d.Name != "Saved" {
+		t.Error("the device changed:", d.Name)
+	}
+	if b := follow("/sets", url.Values{"name": {" "}, "system": {"gb"}}); !strings.Contains(b, `value="gb" checked`) {
+		t.Error("the new set lost its systems")
+	}
+}
+
+func TestBlocks(t *testing.T) {
+	count := func(total, free, adding, freed int64) (used, added int) {
+		b := blocks(total, free, adding, freed)
+		if len(b) != cardBlocks {
+			t.Fatal(len(b))
+		}
+		for _, x := range b {
+			if x == "used" {
+				used++
+			} else if x == "new" {
+				added++
+			}
+		}
+		return
+	}
+	for _, c := range []struct {
+		total, free, adding, freed int64
+		used, added                int
+	}{{4800, 4800, 0, 0, 0, 0}, {4800, 2400, 1200, 0, 24, 12}, {4800, 2400, 1, 0, 24, 1}, {4800, 0, 2400, 2400, 24, 24}, {4800, 100, 9999, 0, 0, 48}} {
+		if u, a := count(c.total, c.free, c.adding, c.freed); u != c.used || a != c.added {
+			t.Errorf("%+v: %d used, %d new", c, u, a)
+		}
+	}
+	if blocks(-1, -1, 5, 0) != nil {
+		t.Error("the size of the card isn't known")
+	}
+}
+
+func TestBySystem(t *testing.T) {
+	ops := []export.Op{{System: "snes", GameID: "1", Game: "Z", Size: 1}, {System: "gb", GameID: "2", Game: "A", Size: 2},
+		{System: "gb", GameID: "2", Game: "A", Size: 3}, {System: "gb", GameID: "3", Game: "A", Size: 4}, {System: "gb", Size: 5}}
+	l, hidden := bySystem(ops, 3)
+	if len(l) != 2 || l[0].Name != "Game Boy" || l[0].Count != 2 || l[0].Bytes != 14 || len(l[0].Games) != 2 || len(l[0].Games[0].Ops) != 2 || hidden != 1 {
+		t.Fatalf("%+v, %d hidden", l[0], hidden)
+	}
+}
+
 func TestKeys(t *testing.T) {
 	s, h := newServer(t)
 	igdb, _ := s.Scrape.Scraper("igdb")

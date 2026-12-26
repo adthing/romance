@@ -4,9 +4,9 @@
 {{else}}<p class="muted">A set is a list of games you can put on one or more devices.</p>{{end}}
 <form class="panel" method="post" action="/sets">
   <h2>New set</h2>
-  <label class="field">Name <input name="name" required></label>
+  <label class="field">Name <input name="name" required value="{{.C.Name}}"></label>
   <fieldset class="choices"><legend>Whole systems, including games you add later</legend>
-  {{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}"> {{.Name}} <span class="count">{{.Count}}</span></label>
+  {{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}" {{if has $.C.Systems .ID}}checked{{end}}> {{.Name}} <span class="count">{{.Count}}</span></label>
   {{end}}</fieldset>
   <button>Create set</button>
 </form>

@@ -2,9 +2,9 @@
 <h1>{{.C.Name}}</h1>
 <p class="muted">{{plural .Count "game" "games"}} · {{size .Size}}</p>
 <form class="panel" method="post" action="/sets/{{.C.ID}}">
-  <label class="field">Name <input name="name" required value="{{.C.Name}}"></label>
+  <label class="field">Name <input name="name" required value="{{.Form.Name}}"></label>
   <fieldset class="choices"><legend>Whole systems, including games you add later</legend>
-  {{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}" {{if has $.C.Systems .ID}}checked{{end}}> {{.Name}} <span class="count">{{.Count}}</span></label>{{end}}</fieldset>
+  {{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}" {{if has $.Form.Systems .ID}}checked{{end}}> {{.Name}} <span class="count">{{.Count}}</span></label>{{end}}</fieldset>
   <button>Save</button>
 </form>
 {{if .Games}}<ul class="grid">{{range .Games}}<li class="card">

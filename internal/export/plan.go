@@ -41,6 +41,8 @@ type Op struct {
 	Size   int64
 	Reason string
 	Game   string
+	GameID string
+	System string
 
 	src      string // absolute path
 	stamp    string // identifies the source
@@ -56,6 +58,7 @@ type Plan struct {
 	Ops      []Op
 	Warnings []string
 	Free     int64
+	Total    int64  // size of the card, -1 if unknown
 	Token    string // changes whenever the plan does
 
 	games    int
@@ -81,7 +84,8 @@ func (p *Plan) Bytes() (n int64) {
 	return
 }
 
-func (p *Plan) freed() (n int64) {
+// Freed is the space given back by removing files.
+func (p *Plan) Freed() (n int64) {
 	for _, o := range p.Ops {
 		if o.Action == Remove {
 			n += o.Size
@@ -91,7 +95,7 @@ func (p *Plan) freed() (n int64) {
 }
 
 // Fits is false when there is certainly not enough space.
-func (p *Plan) Fits() bool { return p.Free < 0 || p.Bytes() <= p.Free+p.freed() }
+func (p *Plan) Fits() bool { return p.Free < 0 || p.Bytes() <= p.Free+p.Freed() }
 
 func (p *Plan) Changes() int {
 	return len(p.Of(Add)) + len(p.Of(Update)) + len(p.Of(Remove))
@@ -137,7 +141,7 @@ func (e *Exporter) plan(d *store.Device) (*card, *Plan, *manifest, error) {
 	}
 	games := e.St.GamesIn(d.Sets)
 	pl := &planner{e: e, d: d, preset: preset, c: c, m: m, want: map[string]string{}, max: maxFile(d.Path),
-		p: &Plan{Free: freeSpace(d.Path), games: len(games), gamelist: map[string]map[string]string{}}}
+		p: &Plan{Free: freeSpace(d.Path), Total: totalSpace(d.Path), games: len(games), gamelist: map[string]map[string]string{}}}
 	if err := pl.run(games); err != nil {
 		c.Close()
 		return nil, nil, nil, err
@@ -172,7 +176,7 @@ func (pl *planner) run(games []*store.Game) error {
 		folder := pl.preset.folder(g, existing)
 		for _, f := range g.Files {
 			dest := pl.preset.dest(g, folder, f.Path)
-			op := Op{Dest: dest, Size: f.Size, Game: g.Title(), src: pl.e.Abs(f.Path), stamp: fmt.Sprintf("%s|%d|%d", f.Path, f.Size, f.MTime.Unix())}
+			op := Op{Dest: dest, Size: f.Size, Game: g.Title(), GameID: g.ID, System: g.System, src: pl.e.Abs(f.Path), stamp: fmt.Sprintf("%s|%d|%d", f.Path, f.Size, f.MTime.Unix())}
 			fi, err := os.Stat(op.src)
 			switch {
 			case err != nil:
@@ -233,7 +237,7 @@ func (pl *planner) keep(op Op, reason string) {
 
 func (pl *planner) addArt(g *store.Game, a *store.Candidate, dest string) {
 	src := filepath.Join(pl.e.St.ArtDir(), filepath.FromSlash(a.File))
-	op := Op{Dest: dest, Game: g.Title(), src: src, stamp: fmt.Sprintf("art|%s|%d", a.ID, pl.preset.artWidth), art: true, width: pl.preset.artWidth, png: pl.preset.png}
+	op := Op{Dest: dest, Game: g.Title(), GameID: g.ID, System: g.System, src: src, stamp: fmt.Sprintf("art|%s|%d", a.ID, pl.preset.artWidth), art: true, width: pl.preset.artWidth, png: pl.preset.png}
 	fi, err := os.Stat(src)
 	if a.File == "" || err != nil {
 		pl.keep(op, "the chosen image isn't downloaded")
