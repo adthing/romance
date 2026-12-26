@@ -16,6 +16,14 @@ func freeSpace(p string) int64 {
 	return int64(s.Bavail) * int64(s.Bsize)
 }
 
+func totalSpace(p string) int64 {
+	var s syscall.Statfs_t
+	if syscall.Statfs(p, &s) != nil {
+		return -1
+	}
+	return int64(s.Blocks) * int64(s.Bsize)
+}
+
 // maxFile is the largest file the target can hold.
 func maxFile(p string) int64 {
 	var s syscall.Statfs_t

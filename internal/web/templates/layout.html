@@ -41,12 +41,14 @@
 {{range .}}{{$why := .Ready}}<label {{if $why}}class="disabled" title="{{$why}}"{{end}}><input type="checkbox" name="scraper" value="{{.ID}}" {{if $why}}disabled{{else}}checked{{end}}> {{.Name}}{{if $why}} <small>not configured</small>{{else if eq .ID "hasheous"}} <small>recognises ROMs for the others</small>{{else if eq .ID "launchbox"}} <small>110 MB download, monthly</small>{{end}}</label>
 {{end}}</fieldset>{{end}}
 
+{{define "card"}}{{with .Blocks}}<div class="blocks" aria-hidden="true">{{range .}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</div>{{end}}{{end}}
+
 {{define "device-fields"}}
-<label class="field">Name <input name="name" required value="{{.D.Name}}" placeholder="Trimui Brick"></label>
-<label class="field">Card folder <input name="path" required value="{{.D.Path}}" placeholder="/media/you/SDCARD" spellcheck="false"></label>
-<label class="field">Frontend <select name="preset">{{range .Presets}}<option value="{{.ID}}" {{if eq .ID $.D.Preset}}selected{{end}}>{{.Name}}{{if .Untested}} (untested){{end}}</option>{{end}}</select></label>
-<label class="field">Artwork for NextUI and MinUI <select name="art_kind">{{range .ArtKinds}}<option value="{{.}}" {{if eq . $.D.ArtKind}}selected{{end}}>{{kind .}}</option>{{end}}</select></label>
+<label class="field">Name <input name="name" required value="{{.Form.Name}}" placeholder="Trimui Brick"></label>
+<label class="field">Card folder <input name="path" required value="{{.Form.Path}}" placeholder="/media/you/SDCARD" spellcheck="false"></label>
+<label class="field">Frontend <select name="preset">{{range .Presets}}<option value="{{.ID}}" {{if eq .ID $.Form.Preset}}selected{{end}}>{{.Name}}{{if .Untested}} (untested){{end}}</option>{{end}}</select></label>
+<label class="field">Artwork for NextUI and MinUI <select name="art_kind">{{range .ArtKinds}}<option value="{{.}}" {{if eq . $.Form.ArtKind}}selected{{end}}>{{kind .}}</option>{{end}}</select></label>
 <fieldset class="choices"><legend>Sets to export</legend>
-{{range .Sets}}<label><input type="checkbox" name="set" value="{{.ID}}" {{if has $.D.Sets .ID}}checked{{end}}> {{.Name}}</label>
+{{range .Sets}}<label><input type="checkbox" name="set" value="{{.ID}}" {{if has $.Form.Sets .ID}}checked{{end}}> {{.Name}}</label>
 {{else}}<p class="muted">No sets yet. <a href="/sets">Create one</a> to choose what goes on this device.</p>{{end}}</fieldset>
 {{end}}

@@ -106,7 +106,7 @@ func gamelistFields(g *store.Game) [][2]string {
 // user changed in ES-DE are kept.
 func (pl *planner) addGamelist(sys string, games []*store.Game) error {
 	dest := path.Join("ES-DE", "gamelists", sys, "gamelist.xml")
-	op := Op{Dest: dest, Action: Add, stamp: "gamelist"}
+	op := Op{Dest: dest, Action: Add, System: sys, stamp: "gamelist"}
 	name, fi := pl.c.resolve(dest)
 	op.existing = name
 	var old []byte

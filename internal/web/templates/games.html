@@ -21,12 +21,19 @@
     <span class="muted">{{plural .Matches "game" "games"}}</span>
     <a href="/covers?system={{.Filter.System}}">Compare covers</a>
   </form>
-  <form method="post" action="/bulk" class="bulk-form">
+  <form method="post" action="/bulk" class="bulk-form" data-ticks="{{.Filter.With "" ""}}">
     <input type="hidden" name="system" value="{{.Filter.System}}"><input type="hidden" name="q" value="{{.Filter.Q}}"><input type="hidden" name="show" value="{{.Filter.Show}}"><input type="hidden" name="back" value="{{.Here}}">
     {{if .Games}}
+    <ul class="grid">
+    {{range .Games}}<li class="card">
+      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title">{{.Title}}</span></a>
+      <span class="card-meta"><label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label> {{system .System}}
+      {{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}</span>
+    </li>
+    {{end}}</ul>
     <details class="panel bulk">
-      <summary>Add to a set or scrape</summary>
-      <p><label><input type="checkbox" name="all" value="1"> All {{.Matches}} matching games, not just the ticked ones</label></p>
+      <summary>Add to a set or find artwork <span class="ticked" role="status"></span></summary>
+      <p><label><input type="checkbox" name="all" value="1"> All {{.Matches}} matching games, not just the ticked ones</label> <button type="button" class="quiet" data-untick hidden>Untick all</button></p>
       <div class="columns">
         <div>
           <label class="field">Set <select name="set"><option value="">New set…</option>{{range .Sets}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
@@ -40,13 +47,6 @@
         </div>
       </div>
     </details>
-    <ul class="grid">
-    {{range .Games}}<li class="card">
-      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="card-title">{{.Title}}</span></a>
-      <span class="card-meta"><label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label> {{system .System}}
-      {{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}{{if .Review}}<span class="tag">New choices</span>{{end}}</span>
-    </li>
-    {{end}}</ul>
     {{else}}<p class="empty">{{if .Total}}No games match.{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
   </form>
   {{template "pager" .}}

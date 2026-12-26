@@ -1,14 +1,28 @@
 {{define "content"}}
 <h1>Export to {{.D.Name}}</h1>
-<p class="muted">{{plural .P.Games "game" "games"}} selected · {{size .P.Bytes}} to copy · {{size .P.Free}} free · {{plural .Same "file is" "files are"}} already up to date</p>
 {{range .P.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
-{{if not .P.Fits}}<p class="notice notice-error">There isn't enough space on the card.</p>
-{{else if .P.Changes}}<form method="post" action="/devices/{{.D.ID}}/export"><input type="hidden" name="token" value="{{.P.Token}}"><button class="primary">Export {{plural .P.Changes "change" "changes"}}</button> <a class="button" href="/devices/{{.D.ID}}">Cancel</a></form>
+<section class="panel">
+  {{template "card" dict "Blocks" (blocks .P.Total .P.Free .P.Bytes .P.Freed)}}
+  <dl class="totals">
+    <div><dt>Selected</dt><dd>{{plural .P.Games "game" "games"}}</dd></div>
+    <div class="is-new"><dt>To copy</dt><dd>{{size .P.Bytes}}</dd></div>
+    <div><dt>Free now</dt><dd>{{size .P.Free}}</dd></div>
+    <div><dt>Already up to date</dt><dd>{{plural .Same "file" "files"}}</dd></div>
+  </dl>
+{{if not .P.Fits}}<p class="notice notice-error">There isn't enough space on the card. Take some games out of its sets, or free some space.</p><a class="button" href="/devices/{{.D.ID}}">Back</a>
+{{else if .P.Changes}}<form class="actions" method="post" action="/devices/{{.D.ID}}/export"><input type="hidden" name="token" value="{{.P.Token}}"><button class="primary">Export {{plural .P.Changes "change" "changes"}}</button> <a class="button" href="/devices/{{.D.ID}}">Cancel</a></form>
 {{else}}<p>Nothing to do. <a href="/devices/{{.D.ID}}">Back</a></p>{{end}}
-{{range .Sections}}<details class="panel" {{if or (eq .Action "conflict") (eq .Action "remove")}}open{{end}}>
+</section>
+{{range .Sections}}{{if .Systems}}<section class="panel">
+<h2>{{.Title}} <span class="count">{{plural (len .Ops) "file" "files"}}</span></h2>
+{{with .Help}}<p class="muted">{{.}}</p>{{end}}
+{{range .Systems}}<details class="group"><summary><span>{{.Name}}</span> <span class="count">{{if .Count}}{{plural .Count "game" "games"}}, {{end}}{{size .Bytes}}</span></summary>
+<ul class="ops">{{range .Games}}<li><span>{{with .Title}}{{.}}{{else}}Game list{{end}}</span> <span class="muted">{{size .Bytes}}</span>{{range .Ops}}<span class="path muted">{{.Dest}}</span>{{end}}</li>{{end}}</ul></details>{{end}}
+{{if .Hidden}}<p class="muted">{{plural .Hidden "more game isn't" "more games aren't"}} listed.</p>{{end}}
+</section>{{else}}<details class="panel" open>
 <summary>{{.Title}} <span class="count">{{len .Ops}}</span></summary>
 {{with .Help}}<p class="muted">{{.}}</p>{{end}}
 <ul class="ops">{{range first 500 .Ops}}<li><span class="path">{{.Dest}}</span> <span class="muted">{{if .Reason}}{{.Reason}}{{else}}{{size .Size}}{{end}}</span></li>{{end}}</ul>
 {{if gt (len .Ops) 500}}<p class="muted">Only the first 500 are shown.</p>{{end}}
-</details>{{end}}
+</details>{{end}}{{end}}
 {{end}}

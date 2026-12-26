@@ -226,7 +226,6 @@ type kindView struct {
 	Kind       string
 	Selected   *store.Candidate
 	Candidates []store.Candidate
-	None       bool
 }
 
 func (s *Server) game(w http.ResponseWriter, r *http.Request) {
@@ -236,12 +235,17 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var kinds []kindView
+	var none []string // kinds with nothing to choose from
 	for _, k := range append(slices.Clone(store.ArtKinds), store.MetaKind) {
 		v := kindView{Kind: k, Selected: g.Pick(k)}
 		for _, c := range g.Candidates {
 			if c.Kind == k {
 				v.Candidates = append(v.Candidates, c)
 			}
+		}
+		if v.Candidates == nil {
+			none = append(none, k)
+			continue
 		}
 		kinds = append(kinds, v)
 	}
@@ -260,7 +264,7 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 		text = scrape.Clean(g.Base())
 	}
 	s.render(w, r, "game", g.Title(), map[string]any{
-		"Game": g, "Kinds": kinds, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
+		"Game": g, "Kinds": kinds, "None": none, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
 		"Same": library.Duplicates(s.St.Games())[g.ID], "Text": text, "ArtKinds": store.ArtKinds,
 	})
 }
@@ -495,7 +499,11 @@ func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row{c, len(s.St.GamesIn([]string{c.ID}))})
 	}
 	counts, _ := s.systemCounts()
-	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts})
+	c := &store.Set{}
+	if failed(r) {
+		c.Name, c.Systems = r.FormValue("name"), r.Form["system"]
+	}
+	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "C": c})
 }
 
 func fillSet(r *http.Request) func(*store.Set) error {
@@ -518,7 +526,7 @@ func (s *Server) createSet(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	c, err := s.St.UpdateSet("", fillSet(r))
 	if err != nil {
-		back(w, r, "/sets", "", err)
+		back(w, r, again("/sets", r, "name", "system"), "", err)
 		return
 	}
 	back(w, r, "/sets/"+c.ID, "Set created", nil)
@@ -545,14 +553,22 @@ func (s *Server) set(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.FormValue("page"))
 	n = min(max(n, 1), pages)
 	counts, _ := s.systemCounts()
-	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
+	form := c
+	if failed(r) {
+		form = &store.Set{Name: r.FormValue("name"), Systems: r.Form["system"]}
+	}
+	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Form": form, "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
 		"Excluded": excluded, "Systems": counts, "Page": n, "Pages": pages, "Prev": fmt.Sprintf("?page=%d", n-1), "Next": fmt.Sprintf("?page=%d", n+1)})
 }
 
 func (s *Server) updateSet(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
+	to := "/sets/" + r.PathValue("id")
 	_, err := s.St.UpdateSet(r.PathValue("id"), fillSet(r))
-	back(w, r, "/sets/"+r.PathValue("id"), "Saved", err)
+	if err != nil {
+		to = again(to, r, "name", "system")
+	}
+	back(w, r, to, "Saved", err)
 }
 
 func (s *Server) changeSetGame(w http.ResponseWriter, r *http.Request) {
@@ -585,7 +601,32 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row{d, p, export.Check(s.Cfg, d), len(s.St.GamesIn(d.Sets))})
 	}
 	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": export.Presets(), "Sets": s.St.Sets(),
-		"D": &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}, "ArtKinds": store.ArtKinds})
+		"Form": typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}), "ArtKinds": store.ArtKinds})
+}
+
+// again returns to a form after an error, with what was typed in its address.
+func again(to string, r *http.Request, fields ...string) string {
+	v := url.Values{}
+	for _, f := range fields {
+		if x := r.PostForm[f]; x != nil {
+			v[f] = x
+		}
+	}
+	return to + "?" + v.Encode()
+}
+
+// failed reports whether this page follows a form that couldn't be saved.
+func failed(r *http.Request) bool { return r.FormValue("error") != "" && r.Form.Has("name") }
+
+var deviceFields = []string{"name", "path", "preset", "art_kind", "set"}
+
+// typed returns the device to show in the form: d, unless saving just failed.
+func typed(r *http.Request, d *store.Device) *store.Device {
+	if !failed(r) {
+		return d
+	}
+	return &store.Device{Name: r.FormValue("name"), Path: r.FormValue("path"), Preset: r.FormValue("preset"),
+		ArtKind: r.FormValue("art_kind"), Sets: r.Form["set"]}
 }
 
 func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
@@ -618,7 +659,7 @@ func (s *Server) createDevice(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	d, err := s.St.UpdateDevice("", s.fillDevice(r))
 	if err != nil {
-		back(w, r, "/devices", "", err)
+		back(w, r, again("/devices", r, deviceFields...), "", err)
 		return
 	}
 	back(w, r, "/devices/"+d.ID, "Device added", nil)
@@ -631,18 +672,95 @@ func (s *Server) device(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, _ := export.GetPreset(d.Preset)
-	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Preset": p, "State": export.Check(s.Cfg, d), "Presets": export.Presets(),
+	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Form": typed(r, d), "Preset": p, "State": export.Check(s.Cfg, d), "Presets": export.Presets(),
 		"Sets": s.St.Sets(), "Count": len(s.St.GamesIn(d.Sets)), "ArtKinds": store.ArtKinds})
 }
 
 func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
+	to := "/devices/" + r.PathValue("id")
 	_, err := s.St.UpdateDevice(r.PathValue("id"), s.fillDevice(r))
-	back(w, r, "/devices/"+r.PathValue("id"), "Saved", err)
+	if err != nil {
+		to = again(to, r, deviceFields...)
+	}
+	back(w, r, to, "Saved", err)
 }
 
 func (s *Server) setupDevice(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/devices/"+r.PathValue("id"), "This card is ready", export.Setup(s.Cfg, s.St, r.PathValue("id")))
+}
+
+type exportGame struct {
+	Title string // empty for files that belong to the whole system
+	Bytes int64
+	Ops   []export.Op
+}
+
+type exportSystem struct {
+	Name  string
+	Bytes int64
+	Count int
+	Games []*exportGame
+}
+
+// bySystem groups files by system and game. It keeps the first limit games and
+// says how many it left out; counts and sizes include them.
+func bySystem(ops []export.Op, limit int) (out []*exportSystem, hidden int) {
+	bySys, byGame, shown := map[string]*exportSystem{}, map[string]*exportGame{}, 0
+	for _, o := range ops {
+		sys := bySys[o.System]
+		if sys == nil {
+			sys = &exportSystem{Name: systems.Name(o.System)}
+			bySys[o.System] = sys
+			out = append(out, sys)
+		}
+		sys.Bytes += o.Size
+		k := o.System + "/" + o.GameID
+		g := byGame[k]
+		if g == nil {
+			g = &exportGame{Title: o.Game}
+			byGame[k] = g
+			if o.GameID != "" {
+				sys.Count++
+			}
+			if shown < limit {
+				shown++
+				sys.Games = append(sys.Games, g)
+			} else {
+				hidden++
+			}
+		}
+		g.Bytes += o.Size
+		g.Ops = append(g.Ops, o)
+	}
+	slices.SortFunc(out, func(a, b *exportSystem) int { return strings.Compare(a.Name, b.Name) })
+	return
+}
+
+const cardBlocks = 48
+
+// blocks draws a card as squares: "used", "new" or "" for free. It returns nil
+// if the size of the card isn't known.
+func blocks(total, free, adding, freed int64) []string {
+	if total <= 0 || free < 0 {
+		return nil
+	}
+	count := func(n int64) int {
+		if n <= 0 {
+			return 0
+		}
+		return max(1, int(float64(n)/float64(total)*cardBlocks+.5)) // show even a small file
+	}
+	out := make([]string, cardBlocks)
+	added := min(count(adding), cardBlocks)
+	used := min(count(total-free-freed), cardBlocks-added)
+	for i := range used + added {
+		out[i] = "used"
+		if i >= used {
+			out[i] = "new"
+		}
+	}
+	return out
 }
 
 func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
@@ -660,15 +778,20 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		Title, Help string
 		Action      export.Action
 		Ops         []export.Op
+		Systems     []*exportSystem // the same files by game; nil lists them plainly
+		Hidden      int             // games left out of Systems
 	}
 	var secs []section
 	for _, x := range []section{
-		{"Left alone", "romance didn't write these, or can't export them. Sort them out by hand if you want them exported.", export.Conflict, nil},
-		{"Remove", "romance exported these earlier and they are no longer selected.", export.Remove, nil},
-		{"Add", "", export.Add, nil}, {"Update", "", export.Update, nil},
-		{"Already on the card", "Identical files that romance didn't put there. It will never delete them.", export.Present, nil},
+		{"Left alone", "romance didn't write these, or can't export them. Sort them out by hand if you want them exported.", export.Conflict, nil, nil, 0},
+		{"Remove", "romance exported these earlier and they are no longer selected.", export.Remove, nil, nil, 0},
+		{"Add", "", export.Add, nil, nil, 0}, {"Update", "", export.Update, nil, nil, 0},
+		{"Already on the card", "Identical files that romance didn't put there. It will never delete them.", export.Present, nil, nil, 0},
 	} {
 		if x.Ops = p.Of(x.Action); len(x.Ops) > 0 {
+			if x.Action != export.Conflict && x.Action != export.Remove {
+				x.Systems, x.Hidden = bySystem(x.Ops, 500)
+			}
 			secs = append(secs, x)
 		}
 	}
@@ -772,7 +895,7 @@ func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	again := "/settings?source=" + forms[i].ID // keeps the form open after an error
+	retry := "/settings?source=" + forms[i].ID // keeps the form open after an error
 	remove := r.PostFormValue("do") == "remove"
 	values := map[string]string{}
 	for _, f := range forms[i].Fields {
@@ -787,12 +910,12 @@ func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(values) == 0 {
-		back(w, r, again, "", errors.New("nothing to save: every field was empty"))
+		back(w, r, retry, "", errors.New("nothing to save: every field was empty"))
 		return
 	}
 	c, err := config.SaveKeys(s.Cfg.File, forms[i].ID, values)
 	if err != nil {
-		back(w, r, again, "", err)
+		back(w, r, retry, "", err)
 		return
 	}
 	s.Scrape.UseKeys(c)

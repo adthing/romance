@@ -77,10 +77,11 @@ func plural(n int, one, many string) string {
 func (s *Server) load() {
 	funcs := template.FuncMap{
 		"size": size, "plural": plural, "system": systems.Name, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo,
-		"has":   func(l []string, v string) bool { return slices.Contains(l, v) },
-		"date":  func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
-		"dict":  dict,
-		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
+		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
+		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
+		"dict":   dict,
+		"blocks": blocks,
+		"first":  func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
 	}
 	s.pages = map[string]*template.Template{}
 	files, _ := fs.Glob(assets, "templates/*.html")

@@ -4,7 +4,9 @@
 {{if .Preset.Untested}}<p class="notice notice-warn">This frontend's export hasn't been tried on a real device.</p>{{end}}
 <section class="panel">
 {{if .State.OK}}
-  <p>The card is ready, with {{size .State.Free}} free. {{plural .Count "game is" "games are"}} selected.</p>
+  <h2>Memory card</h2>
+  {{template "card" dict "Blocks" (blocks .State.Total .State.Free 0 0)}}
+  <p>{{size .State.Free}} free{{if gt .State.Total 0}} of {{size .State.Total}}{{end}}. {{plural .Count "game is" "games are"}} selected.</p>
   <a class="button primary" href="/devices/{{.D.ID}}/preview">Preview export</a>
 {{else if .State.Setup}}
   <h2>Set up this card</h2>

@@ -195,6 +195,7 @@ type CardState struct {
 	Problem string
 	Mounted bool // the path is a separate drive
 	Free    int64
+	Total   int64 // -1 if unknown
 }
 
 // Check looks at a device's path without changing anything.
@@ -210,7 +211,7 @@ func Check(cfg *config.Config, d *store.Device) CardState {
 		return s
 	}
 	defer c.Close()
-	s.Mounted, s.Free = isMount(d.Path), freeSpace(d.Path)
+	s.Mounted, s.Free, s.Total = isMount(d.Path), freeSpace(d.Path), totalSpace(d.Path)
 	var info cardInfo
 	err = c.readJSON(cardFile, &info)
 	switch {

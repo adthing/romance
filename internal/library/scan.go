@@ -106,13 +106,14 @@ func (l *Library) Scan(ctx context.Context, progress func(done, total int, curre
 		if err := ctx.Err(); err != nil {
 			return r, err
 		}
+		sys, ok := systems.Identify(d.Name(), l.cfg.Folders)
+		w.system = sys.ID
 		es, err := w.walk(d.Name(), true)
 		if err != nil {
 			w.problem(d.Name() + ": " + reason(err))
 			w.failed = append(w.failed, d.Name())
 			continue
 		}
-		sys, ok := systems.Identify(d.Name(), l.cfg.Folders)
 		if !ok {
 			if len(es) > 0 {
 				r.Unknown = append(r.Unknown, d.Name())

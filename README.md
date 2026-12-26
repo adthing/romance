@@ -88,6 +88,9 @@ Settings. It loads after the built-in styles.
 - Variables on `:root`: `--bg`, `--surface`, `--text`, `--muted`, `--line`,
   `--accent`, `--accent-text`, `--warn-bg`, `--error-bg`, `--radius`, `--cover`
   (cover size), `--font`.
+- More variables: `--shell` and `--shell-text` (top bar), `--edge` (outlines of
+  buttons and fields), `--go` and `--go-text` (the main button), `--stop`
+  (deleting), `--new` and `--new-text` (new choices).
 - Classes: `.topbar`, `.brand`, `.nav`, `.main`, `.sidebar`, `.toolbar`, `.panel`,
   `.grid`, `.card`, `.cover`, `.card-title`, `.card-meta`, `.tag`, `.notice`,
   `.game-head`, `.picker`, `.option`, `.selected`, `.chip`, `.rows`.

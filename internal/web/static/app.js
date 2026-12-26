@@ -7,9 +7,46 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.matches("[data-submit]")) e.target.form.requestSubmit();
-  // Ticking a game reveals what can be done with it.
-  if (e.target.matches("input[name=game]") && e.target.checked) document.querySelector(".bulk").open = true;
 });
+// Ticked games are remembered while you page through one list, and after an
+// error. Opening another list or using them starts again.
+const list = document.querySelector("[data-ticks]");
+if (list) {
+  const boxes = [...list.querySelectorAll("input[name=game]")];
+  const count = list.querySelector(".ticked"), untick = list.querySelector("[data-untick]");
+  const read = (k) => { try { return JSON.parse(sessionStorage.getItem(k)) || {}; } catch { return {}; } };
+  const write = (k) => { try { sessionStorage.setItem(k, JSON.stringify({ list: list.dataset.ticks, ids: [...ids] })); } catch {} };
+  let ids = new Set();
+  const show = () => {
+    boxes.forEach((b) => { b.checked = ids.has(b.value); });
+    const away = ids.size - boxes.filter((b) => b.checked).length;
+    if (count) count.textContent = ids.size ? `${ids.size} ticked` + (away ? `, ${away} on other pages` : "") : "";
+    if (untick) untick.hidden = !ids.size;
+  };
+  const load = () => {
+    const saved = read(document.querySelector(".notice-error[role=alert]") ? "used" : "ticks");
+    ids = new Set(saved.list === list.dataset.ticks ? saved.ids : []);
+    sessionStorage.removeItem("used");
+    write("ticks");
+    show();
+  };
+  list.addEventListener("change", (e) => {
+    if (e.target.name !== "game") return;
+    ids[e.target.checked ? "add" : "delete"](e.target.value);
+    write("ticks");
+    show();
+  });
+  untick?.addEventListener("click", () => { ids.clear(); write("ticks"); show(); });
+  list.addEventListener("submit", () => {
+    const here = new Set(boxes.map((b) => b.value));
+    for (const id of ids) {
+      if (!here.has(id)) list.append(Object.assign(document.createElement("input"), { type: "hidden", name: "game", value: id }));
+    }
+    write("used");
+    sessionStorage.removeItem("ticks");
+  });
+  addEventListener("pageshow", load);
+}
 // A picture that can't be loaded says so instead of showing a broken icon.
 document.addEventListener("error", (e) => {
   if (e.target.tagName !== "IMG") return;

@@ -96,6 +96,21 @@ func TestDiscGames(t *testing.T) {
 	}
 }
 
+func TestMegaDriveMD(t *testing.T) {
+	lib := t.TempDir()
+	put(t, lib+"/Sega Genesis (MD)/Sonic.md", "rom")
+	put(t, lib+"/Sega Genesis (MD)/Hacks/Notes.md", "text")
+	put(t, lib+"/Sega Genesis (MD)/README.md", "text")
+	put(t, lib+"/gb/A.gb", "a")
+	put(t, lib+"/gb/List.md", "text")
+	l, st := open(t, lib)
+	scan(t, l)
+	g := byPath(st)
+	if len(g) != 2 || g["Sega Genesis (MD)/Sonic.md"] == nil || g["gb/A.gb"] == nil {
+		t.Fatal(g)
+	}
+}
+
 func TestRenameKeepsChoices(t *testing.T) {
 	lib := t.TempDir()
 	put(t, lib+"/gb/Old.gb", "content")
