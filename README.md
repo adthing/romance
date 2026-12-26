@@ -82,7 +82,8 @@ are filled in, and your own edits are kept. BIOS files and saves aren't exported
 
 ## Themes
 
-Four styles come with romance: PS1, PS2, Xbox and Wii. Choose one in Settings.
+romance looks like a GameCube by default. PS1, PS2, Xbox and Wii styles also
+come with it. Choose one in Settings.
 To make your own, put `.css` files in the `themes` folder inside the data folder;
 they appear in Settings too. A file with the same name as a built-in style replaces it.
 A theme loads after the default styles.

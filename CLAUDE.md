@@ -82,6 +82,8 @@ card blocks. Follow these rules when you add or change a page.
 - No gradients, decorative shadows, all-caps labels, looping animation, downloaded
   fonts, or Nintendo logos and artwork.
 - Text needs a contrast of 4.5:1, and outlines of controls (`--edge`) 3:1.
+- The built-in themes (`internal/web/themes`) override these variables, so check
+  them too when you add a variable or change what a colour marks.
 - Before you finish, look at the page in light, dark and at phone width (450px),
   with long names, nothing to show, an error, and without JavaScript.
 

@@ -27,6 +27,6 @@
 .brand { letter-spacing: .08em; color: var(--accent); }
 .nav a[aria-current] { color: var(--accent-text); background: var(--accent); }
 .cover { border-radius: 2px; border-color: var(--line); }
-.card > a:hover .cover, .card:has(input:checked) .cover { outline-color: var(--accent); }
-.selected { border-color: var(--accent); }
 .blocks i { border-radius: 2px; }
+/* Pale, so it can't be mistaken for the green of what will be copied. */
+.blocks .used { background: var(--text); border-color: var(--text); }
