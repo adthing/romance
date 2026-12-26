@@ -515,11 +515,27 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
 	type row struct {
 		*store.Set
-		Count int
+		Count   int
+		Size    int64
+		Covers  []*store.Game // a few games that have one
+		Devices []string
 	}
 	var rows []row
 	for _, c := range s.St.Sets() {
-		rows = append(rows, row{c, len(s.St.GamesIn([]string{c.ID}))})
+		gs := s.St.GamesIn([]string{c.ID})
+		x := row{Set: c, Count: len(gs)}
+		for _, g := range gs {
+			x.Size += g.Size()
+			if len(x.Covers) < 6 && g.Pick(store.BoxArt) != nil {
+				x.Covers = append(x.Covers, g)
+			}
+		}
+		for _, d := range s.St.Devices() {
+			if slices.Contains(d.Sets, c.ID) {
+				x.Devices = append(x.Devices, d.Name)
+			}
+		}
+		rows = append(rows, x)
 	}
 	counts, _ := s.systemCounts()
 	c := &store.Set{}

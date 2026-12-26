@@ -124,6 +124,15 @@ h2 .tags { font-size: .9em; }
 .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .rows a:not(.button) { text-decoration: none; }
 .rows a:not(.button) strong { text-decoration: underline; text-underline-offset: .2em; }
+.set-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; color: inherit; text-decoration: none; }
+.set-row:hover { border-color: var(--accent); outline: 1px solid var(--accent); }
+.set-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.set-name strong { font-size: 1.1rem; }
+.set-name a { color: inherit; text-decoration: none; }
+.set-name a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); } /* the whole row opens it */
+.set-row .button { position: relative; }
+.set-covers { display: flex; flex: none; gap: .4rem; }
+.set-covers .cover { width: 64px; border-radius: var(--radius); }
 .row-end { display: flex; align-items: center; gap: .75rem; }
 .job .tag::first-letter { text-transform: uppercase; }
 .sources li + li { border-top: 1px solid var(--line); }
@@ -162,6 +171,9 @@ h2 .tags { font-size: .9em; }
 progress { width: 100%; accent-color: var(--accent); }
 
 @media (max-width: 760px) {
+  .set-row .row-end { flex-direction: column; align-items: flex-end; flex: none; gap: .4rem; }
+  .set-covers .cover { width: 48px; }
+  .set-covers .cover:nth-child(n+4) { display: none; }
   .blocks { grid-template-columns: repeat(16, 1fr); }
   .with-sidebar, .game-head { grid-template-columns: minmax(0, 1fr); }
   .with-sidebar { gap: .75rem; }

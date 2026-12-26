@@ -1,7 +1,6 @@
 {{define "content"}}
 <h1>Sets</h1>
-{{if .Rows}}<ul class="rows">{{range .Rows}}<li><a href="/sets/{{.ID}}"><strong>{{.Name}}</strong> <span class="muted">{{plural .Count "game" "games"}}</span></a></li>{{end}}</ul>
-{{else}}<p class="muted">A set is a list of games you can put on one or more devices.</p>{{end}}
+{{if not .Rows}}<p class="muted">A set is a list of games you can put on one or more devices.</p>{{end}}
 <details class="panel" {{if or .Failed (not .Rows)}}open{{end}}><summary>New set</summary>
 <form method="post" action="/sets">
   <label class="field">Name <input name="name" required value="{{.C.Name}}"></label>
@@ -10,4 +9,10 @@
   {{end}}</fieldset>
   <button>Create set</button>
 </form></details>
+{{if .Rows}}<ul class="set-list">{{range .Rows}}<li><a class="panel set-row" href="/sets/{{.ID}}">
+  <span class="set-name"><strong>{{.Name}}</strong>
+  <span class="muted">{{plural .Count "game" "games"}}, {{size .Size}}</span>
+  <span class="muted">{{if .Devices}}For {{range $i, $d := .Devices}}{{if $i}}, {{end}}{{$d}}{{end}}{{else}}Not on a device yet{{end}}</span></span>
+  <span class="set-covers">{{range .Covers}}{{template "cover" .}}{{end}}</span>
+</a></li>{{end}}</ul>{{end}}
 {{end}}
