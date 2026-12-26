@@ -65,6 +65,8 @@ func apply(c *Config, section string, values map[string]string) error {
 	switch section {
 	case "igdb":
 		fields["client_id"], fields["client_secret"] = &c.IGDB.ClientID, &c.IGDB.ClientSecret
+	case "steamgriddb":
+		fields["api_key"] = &c.SteamGridDB.APIKey
 	case "screenscraper":
 		s := &c.ScreenScraper
 		fields["dev_id"], fields["dev_password"], fields["user"], fields["password"] = &s.DevID, &s.DevPassword, &s.User, &s.Password

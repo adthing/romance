@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +33,16 @@ type Query struct {
 	Systems []systems.System // in order of preference
 	Text    string           // set for a manual search
 	Hashes  func() (store.Hashes, error)
+	File    string // full path of the launch file, to read only
+	key     string // identifies the launch file's current content
+}
+
+// known returns the game's number at a source if the ROM was recognised, or 0.
+func (q Query) known(source string) int {
+	if i := q.Game.Identity; q.Text == "" && i != nil && i.Key == q.key {
+		return i.IDs[source]
+	}
+	return 0
 }
 
 // Name is the text to search for.
@@ -46,6 +58,7 @@ type Result struct {
 	Candidates []store.Candidate
 	// Confident lists the kinds whose first candidate can be used unasked.
 	Confident []string
+	Identity  *store.Identity // set if the ROM was recognised
 }
 
 // Scraper is one source. To add a source, implement this and register it in
@@ -77,7 +90,10 @@ type Manager struct {
 
 func New(cfg *config.Config, st *store.Store, abs func(string) string) *Manager {
 	return &Manager{st: st, abs: abs, cfg: cfg, scrapers: []Scraper{
-		newLibretro(cfg.DataDir), newIGDB(cfg.IGDB), newScreenScraper(cfg.ScreenScraper),
+		// In the order they are asked: Hasheous helps the ones after it, and
+		// SteamGridDB's fan art only fills what is left.
+		newHasheous(), newLibretro(cfg.DataDir), newLaunchBox(cfg.DataDir), newIGDB(cfg.IGDB), newScreenScraper(cfg.ScreenScraper),
+		newSteamGridDB(cfg.SteamGridDB),
 	}}
 }
 
@@ -89,6 +105,8 @@ func (m *Manager) UseKeys(c *config.Config) {
 			s.setKey(c.IGDB)
 		case *screenScraper:
 			s.key.Store(&c.ScreenScraper)
+		case *steamGridDB:
+			s.key.Store(&c.SteamGridDB)
 		}
 	}
 }
@@ -119,7 +137,8 @@ func (m *Manager) SourceName(id string) string {
 }
 
 func (m *Manager) query(g *store.Game, text string) Query {
-	q := Query{Game: g, Text: text}
+	f := g.LaunchFile()
+	q := Query{Game: g, Text: text, File: m.abs(f.Path), key: fileKey(f)}
 	if s, ok := systems.Get(g.System); ok {
 		q.Systems = append(q.Systems, s)
 	}
@@ -142,7 +161,8 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 	if !ok {
 		return 0, store.ErrNotFound
 	}
-	res, err := s.Search(ctx, m.query(g, text))
+	q := m.query(g, text)
+	res, err := s.Search(ctx, q)
 	if err != nil {
 		return 0, err
 	}
@@ -186,11 +206,20 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 				g.Select(kind, id)
 			}
 		}
+		if i := res.Identity; i != nil {
+			i.Key = q.key
+			if !reflect.DeepEqual(g.Identity, i) {
+				g.Identity = i
+				added++
+				// Sources that found nothing may do better now.
+				maps.DeleteFunc(g.Lookups, func(_ string, l store.Lookup) bool { return !l.Found })
+			}
+		}
 		if text == "" && failed == nil {
 			if g.Lookups == nil {
 				g.Lookups = map[string]store.Lookup{}
 			}
-			g.Lookups[s.ID()] = store.Lookup{At: time.Now().UTC(), Found: len(res.Candidates) > 0}
+			g.Lookups[s.ID()] = store.Lookup{At: time.Now().UTC(), Found: len(res.Candidates) > 0 || res.Identity != nil}
 		}
 		return nil
 	})
@@ -264,10 +293,12 @@ func (m *Manager) Upload(gameID, kind, name string, b []byte) error {
 	return err
 }
 
+func fileKey(f store.File) string { return fmt.Sprintf("%s|%d|%d", f.Path, f.Size, f.MTime.Unix()) }
+
 // hashes returns full hashes of the launch file, computing them once.
 func (m *Manager) hashes(g *store.Game) (store.Hashes, error) {
 	f := g.LaunchFile()
-	key := fmt.Sprintf("%s|%d|%d", f.Path, f.Size, f.MTime.Unix())
+	key := fileKey(f)
 	if g.Hashes != nil && g.Hashes.Key == key {
 		return *g.Hashes, nil
 	}

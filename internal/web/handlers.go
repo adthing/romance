@@ -743,13 +743,15 @@ func (s *Server) keyForms() ([]keyForm, error) {
 	if err != nil {
 		return nil, err
 	}
-	i, ss := c.IGDB, c.ScreenScraper
+	i, ss, sg := c.IGDB, c.ScreenScraper, c.SteamGridDB
 	return []keyForm{
 		{"igdb", "IGDB", "Create an application in the Twitch developer console to get these.", "https://dev.twitch.tv/console", []keyField{
 			{"client_id", "Client ID", false, i.ClientID != ""}, {"client_secret", "Client secret", true, i.ClientSecret != ""}}},
 		{"screenscraper", "ScreenScraper", "The developer pair is required. Your own account is optional and may raise your daily limit.", "https://www.screenscraper.fr", []keyField{
 			{"dev_id", "Developer ID", false, ss.DevID != ""}, {"dev_password", "Developer password", true, ss.DevPassword != ""},
 			{"user", "Your username", false, ss.User != ""}, {"password", "Your password", true, ss.Password != ""}}},
+		{"steamgriddb", "SteamGridDB", "Sign in with Steam, then create an API key in your preferences.", "https://www.steamgriddb.com/profile/preferences/api", []keyField{
+			{"api_key", "API key", true, sg.APIKey != ""}}},
 	}, nil
 }
 
