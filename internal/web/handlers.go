@@ -759,7 +759,7 @@ func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
 			return fieldError{"path", "enter the folder where the card is mounted"}
 		}
 		if p = filepath.Clean(p); !filepath.IsAbs(p) {
-			return fieldError{"path", "enter a full path, starting with /"}
+			return fieldError{"path", "enter a full path, such as " + config.ExampleCard()}
 		}
 		d.Path = p
 		id := r.FormValue("preset")

@@ -15,9 +15,17 @@ You need Go 1.26.8 or newer.
 
 Then open http://127.0.0.1:8080.
 
-romance keeps its files in `~/.local/share/romance` (change it with `-data`).
+It runs on Linux, macOS and Windows. The macOS and Windows versions haven't been
+tried on a real computer yet. To build one from Linux:
+
+    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o romance-mac .
+    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o romance.exe .
+
+romance keeps its files in `~/.local/share/romance`, or `%LocalAppData%\romance` on
+Windows (change it with `-data`).
 On first run it creates `config.toml` there, where you can set the library
-folder. Restart after editing it.
+folder. Restart after editing it. On Windows, put paths in single quotes, such as
+`'D:\ROMs'`.
 
 Add optional ScreenScraper, IGDB and SteamGridDB keys on the Settings page. They are
 saved in `config.toml`, take effect at once, and are never shown again.

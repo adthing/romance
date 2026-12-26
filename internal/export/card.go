@@ -233,9 +233,9 @@ func Check(cfg *config.Config, d *store.Device) CardState {
 
 func checkPath(cfg *config.Config, p string) error {
 	if !filepath.IsAbs(p) {
-		return errors.New("the path must be a full path, starting with /")
+		return errors.New("the path must be a full path, such as " + config.ExampleCard())
 	}
-	if filepath.Clean(p) == string(filepath.Separator) {
+	if isSystemRoot(p) {
 		return errors.New("the path can't be the root of your system")
 	}
 	if config.Overlaps(p, cfg.DataDir) {
@@ -245,6 +245,13 @@ func checkPath(cfg *config.Config, p string) error {
 		return errors.New("the path must be outside your ROM library")
 	}
 	return nil
+}
+
+// isSystemRoot reports whether p is / or, on Windows, the drive Windows is on.
+// Other drives' roots are where cards appear.
+func isSystemRoot(p string) bool {
+	vol := filepath.VolumeName(p)
+	return filepath.Clean(p) == vol+string(filepath.Separator) && (vol == "" || strings.EqualFold(vol, os.Getenv("SystemDrive")))
 }
 
 // Setup marks a card as belonging to a device.

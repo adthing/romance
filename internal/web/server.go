@@ -107,7 +107,7 @@ func (s *Server) load() {
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
-		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence,
+		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "exampleCard": config.ExampleCard,
 		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
 	}
 	s.pages = map[string]*template.Template{}
