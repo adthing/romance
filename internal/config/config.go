@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -46,6 +47,7 @@ const template = `# romance configuration. Restart romance after editing this fi
 # Keys can also be set on the Settings page.
 
 # Folder holding your ROMs. romance only ever reads it.
+# On Windows, use single quotes: 'D:\ROMs'
 library = ""
 
 # Address to listen on. There is no login, so anyone who can reach this address
@@ -79,13 +81,31 @@ client_secret = ""
 api_key = ""
 `
 
-// DefaultDataDir follows the XDG convention.
+// ExampleCard is what a card's path looks like on this system.
+func ExampleCard() string {
+	switch runtime.GOOS {
+	case "windows":
+		return `E:\`
+	case "darwin":
+		return "/Volumes/SDCARD"
+	}
+	return "/media/you/SDCARD"
+}
+
+// DefaultDataDir follows the XDG convention, or uses AppData on Windows.
 func DefaultDataDir() string {
 	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
 		return filepath.Join(d, "romance")
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "romance")
+	dir := filepath.Join(home, ".local", "share", "romance")
+	if local := os.Getenv("LocalAppData"); runtime.GOOS == "windows" && local != "" {
+		// Earlier versions used the first folder: keep using it if it's there.
+		if _, err := os.Stat(dir); err != nil {
+			return filepath.Join(local, "romance")
+		}
+	}
+	return dir
 }
 
 // Load reads config.toml from dataDir, creating it on first run. A non-empty
@@ -116,7 +136,8 @@ func Load(dataDir, library string) (*Config, error) {
 	for _, k := range md.Undecoded() {
 		c.Warnings = append(c.Warnings, "Unknown setting in config.toml: "+k.String())
 	}
-	if fi, err := os.Stat(c.File); err == nil && fi.Mode().Perm()&0o077 != 0 {
+	// Windows has no such permissions, and Go reports every file as readable.
+	if fi, err := os.Stat(c.File); runtime.GOOS != "windows" && err == nil && fi.Mode().Perm()&0o077 != 0 {
 		c.Warnings = append(c.Warnings, "Other users can read config.toml. Run: chmod 600 "+c.File)
 	}
 	if library != "" {
@@ -139,7 +160,7 @@ func Load(dataDir, library string) (*Config, error) {
 }
 
 func expand(p string) string {
-	if p == "~" || strings.HasPrefix(p, "~/") {
+	if p == "~" || len(p) > 1 && p[0] == '~' && os.IsPathSeparator(p[1]) {
 		home, _ := os.UserHomeDir()
 		return filepath.Join(home, p[1:])
 	}
