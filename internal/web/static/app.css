@@ -146,10 +146,33 @@ h2 .tags { font-size: .9em; }
 .sources summary > :last-child, .source > :last-child { margin-left: auto; font-weight: 400; }
 .sources form { padding: 0 0 1rem 1.7rem; }
 .sources form p { margin: 0 0 .75rem; }
-/* The bar for ticked games stays in reach while the list scrolls. */
-.bulk { position: sticky; bottom: .75rem; z-index: 1; margin-top: 1.25rem; max-height: calc(100vh - 1.5rem); overflow: auto; border: 2px solid var(--edge); }
-.bulk-form:has(input[name=game]:checked) .bulk { border-color: var(--accent); }
-.ticked { margin-left: .5rem; color: var(--accent); font-weight: 700; }
+/* The row above the games. Ticking one swaps search for what you can do with
+   the ticked games. Both share a grid cell, so nothing below moves. */
+.listbar { position: sticky; top: 0; z-index: 2; display: grid; grid-template: "main info menu" auto / 1fr auto auto; gap: .5rem .75rem; align-items: center; margin: -.6rem -.3rem .6rem; padding: .6rem .3rem; background: var(--bg); }
+.listbar .toolbar { grid-area: main; margin: 0; }
+.list-info { grid-area: info; display: flex; gap: .75rem; }
+.tickbar { grid-row: 1; grid-column: main-start / info-end; display: flex; align-items: center; gap: .5rem; visibility: hidden; }
+.tickbar .menu { margin-left: auto; }
+.find { grid-area: menu; }
+.ticked { color: var(--accent); }
+.for-ticked { display: none; }
+.bulk-form:is(.any-ticked, :has(input[name=game]:checked)) {
+  .toolbar, .list-info { visibility: hidden; }
+  .tickbar { visibility: visible; }
+  .for-ticked { display: inline-block; }
+  .for-all { display: none; }
+}
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary::after { content: ""; display: inline-block; width: .4rem; height: .4rem; margin: 0 0 .2rem .5rem; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.menu[open] > summary { border-color: var(--accent); }
+.menu > .panel { position: absolute; right: 0; top: calc(100% + .4rem); width: 25rem; max-height: 70vh; margin: 0; overflow: auto; border-color: var(--edge); box-shadow: 0 8px 24px rgb(20 15 60 / .25); }
+
+.menu .choices { display: grid; gap: .5rem; }
+.menu .choices label { display: grid; grid-template-columns: auto 9rem 1fr; gap: .6rem; align-items: center; }
+.menu p label { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: center; }
+.menu input[type=checkbox] { margin: 0; }
 
 /* A card drawn as memory card blocks: used, about to be copied, free. */
 .blocks { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; max-width: 640px; margin-bottom: .9rem; }
@@ -171,6 +194,10 @@ h2 .tags { font-size: .9em; }
 progress { width: 100%; accent-color: var(--accent); }
 
 @media (max-width: 760px) {
+  .listbar { grid-template: "main main" auto "info menu" auto / 1fr auto; }
+  .tickbar { grid-column: 1 / -1; }
+  .listbar .menu { position: static; } /* menus span the row instead */
+  .menu > .panel { left: .3rem; right: .3rem; top: 100%; width: auto; }
   .set-row .row-end { flex-direction: column; align-items: flex-end; flex: none; gap: .4rem; }
   .set-covers .cover { width: 48px; }
   .set-covers .cover:nth-child(n+4) { display: none; }

@@ -8,6 +8,15 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.matches("[data-submit]")) e.target.form.requestSubmit();
 });
+// Menus close when you click elsewhere or press Escape.
+const closeMenus = (keep) => document.querySelectorAll(".menu[open]").forEach((m) => { if (!m.contains(keep)) m.open = false; });
+document.addEventListener("click", (e) => closeMenus(e.target));
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const m = document.querySelector(".menu[open]");
+  if (m?.contains(document.activeElement)) m.querySelector("summary").focus();
+  closeMenus(null);
+});
 // Ticked games are remembered while you page through one list, and after an
 // error. Opening another list or using them starts again.
 const list = document.querySelector("[data-ticks]");
@@ -20,7 +29,8 @@ if (list) {
   const show = () => {
     boxes.forEach((b) => { b.checked = ids.has(b.value); });
     const away = ids.size - boxes.filter((b) => b.checked).length;
-    if (count) count.textContent = ids.size ? `${ids.size} ticked` + (away ? `, ${away} on other pages` : "") : "";
+    list.classList.toggle("any-ticked", ids.size > 0); // some may be on other pages
+    if (count) count.textContent = `${ids.size} ticked` + (away ? `, ${away} on other pages` : "");
     if (untick) untick.hidden = !ids.size;
   };
   const load = () => {
@@ -36,7 +46,12 @@ if (list) {
     write("ticks");
     show();
   });
-  untick?.addEventListener("click", () => { ids.clear(); write("ticks"); show(); });
+  untick?.addEventListener("click", () => {
+    ids.clear();
+    write("ticks");
+    show();
+    list.querySelector("[type=search]").focus({ preventScroll: true }); // this button is now hidden
+  });
   list.addEventListener("submit", () => {
     const here = new Set(boxes.map((b) => b.value));
     for (const id of ids) {

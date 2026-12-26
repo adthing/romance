@@ -13,16 +13,40 @@
   <form method="post" action="/scan"><button>Scan library</button></form>
 </aside>
 <div>
-  <form class="toolbar" method="get" action="/">
-    <input type="hidden" name="system" value="{{.Filter.System}}">
-    <input type="search" name="q" value="{{.Filter.Q}}" placeholder="Search games" aria-label="Search games">
-    <select name="show" aria-label="Show" data-submit>{{range .Shows}}<option value="{{index . 0}}" {{if eq (index . 0) $.Filter.Show}}selected{{end}}>{{index . 1}}</option>{{end}}</select>
-    <button>Search</button>
-    <span class="muted">{{plural .Matches "game" "games"}}</span>
-    <a href="/covers?system={{.Filter.System}}">Compare covers</a>
-  </form>
+  <form id="search" method="get" action="/"></form>
   <form method="post" action="/bulk" class="bulk-form" data-ticks="{{.Filter.With "" ""}}">
     <input type="hidden" name="system" value="{{.Filter.System}}"><input type="hidden" name="q" value="{{.Filter.Q}}"><input type="hidden" name="show" value="{{.Filter.Show}}"><input type="hidden" name="back" value="{{.Here}}">
+    <div class="listbar">
+      <div class="toolbar" role="search">
+        <input form="search" type="hidden" name="system" value="{{.Filter.System}}">
+        <input form="search" type="search" name="q" value="{{.Filter.Q}}" placeholder="Search games" aria-label="Search games">
+        <select form="search" name="show" aria-label="Show" data-submit>{{range .Shows}}<option value="{{index . 0}}" {{if eq (index . 0) $.Filter.Show}}selected{{end}}>{{index . 1}}</option>{{end}}</select>
+        <button form="search">Search</button>
+      </div>
+      <div class="list-info"><span class="muted">{{plural .Matches "game" "games"}}</span> <a href="/covers?system={{.Filter.System}}">Compare covers</a></div>
+      {{if .Games}}
+      <div class="tickbar">
+        <strong class="ticked" role="status">Ticked games</strong>
+        <button type="button" class="quiet" data-untick hidden>Untick all</button>
+        <details class="menu" name="bulk"><summary class="button">Add to set</summary>
+          <div class="panel">
+            <label class="field">Set <select name="set"><option value="">New set…</option>{{range .Sets}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+            <label class="field">Name, if it's new <input name="name"></label>
+            <button name="do" value="add">Add ticked games</button>
+            <button class="quiet" name="do" value="add-all">Add all {{.Matches}} in this list</button>
+          </div>
+        </details>
+      </div>
+      <details class="menu find" name="bulk"><summary class="button">Find artwork</summary>
+        <div class="panel">
+          {{template "scrapers" .Scrapers}}
+          <p><label><input type="checkbox" name="refresh" value="1"> Ask again even if asked in the last 30 days</label></p>
+          <button class="for-ticked" name="do" value="scrape">Find artwork for ticked games</button>
+          <button class="for-all" name="do" value="scrape-all">Find artwork for {{plural .Matches "game" "games"}}</button>
+        </div>
+      </details>
+      {{end}}
+    </div>
     {{if .Games}}
     <ul class="grid">
     {{range .Games}}<li class="card">
@@ -31,22 +55,6 @@
       {{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}</span>
     </li>
     {{end}}</ul>
-    <details class="panel bulk">
-      <summary>Add to a set or find artwork <span class="ticked" role="status"></span></summary>
-      <p><label><input type="checkbox" name="all" value="1"> All {{.Matches}} matching games, not just the ticked ones</label> <button type="button" class="quiet" data-untick hidden>Untick all</button></p>
-      <div class="columns">
-        <div>
-          <label class="field">Set <select name="set"><option value="">New set…</option>{{range .Sets}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-          <label class="field">New name <input name="name"></label>
-          <button name="do" value="add">Add to set</button>
-        </div>
-        <div>
-          {{template "scrapers" .Scrapers}}
-          <label><input type="checkbox" name="refresh" value="1"> Ask again even if asked in the last 30 days</label>
-          <p><button name="do" value="scrape">Find artwork and details</button></p>
-        </div>
-      </div>
-    </details>
     {{else}}<p class="empty">{{if .Total}}No games match. <a href="/">Clear search and filters</a>{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
   </form>
   {{template "pager" .}}

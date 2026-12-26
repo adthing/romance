@@ -92,11 +92,22 @@ func TestPages(t *testing.T) {
 	if n := len(s.St.GamesIn([]string{id})); n != 3 {
 		t.Error("after putting back:", n)
 	}
-	do(h, "POST", "/bulk", url.Values{"all": {"1"}, "q": {"b"}, "name": {"Bs"}, "do": {"add"}, "back": {"/"}})
+	do(h, "POST", "/bulk", url.Values{"q": {"b"}, "name": {"Bs"}, "do": {"add-all"}, "back": {"/"}})
+	do(h, "POST", "/bulk", url.Values{"game": {g.ID}, "name": {"Ticked"}, "do": {"add"}, "back": {"/"}})
+	n := 0
 	for _, c := range s.St.Sets() {
-		if c.Name == "Bs" && len(c.Games) != 1 {
-			t.Errorf("%+v", c)
+		if c.Name == "Bs" || c.Name == "Ticked" {
+			n++
+			if len(c.Games) != 1 {
+				t.Errorf("%+v", c)
+			}
 		}
+	}
+	if n != 2 {
+		t.Error("sets made from the list:", n)
+	}
+	if l := do(h, "POST", "/bulk", url.Values{"do": {"add"}, "name": {"None"}, "back": {"/"}}).Header().Get("Location"); !strings.Contains(l, "error=") {
+		t.Error("nothing was ticked:", l)
 	}
 }
 
