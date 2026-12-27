@@ -39,6 +39,9 @@ original goals.
 - `app.go`, `app_unix.go`, `app_windows.go`: the desktop app: its window, a second
   launch, error dialogs. `packaging` holds what the Mac and Linux apps need
 - `reload.go`: the socket behind `make reload`
+- `.github/workflows`: `ci.yml` tests and packages; `release.yml` runs it for a `v*` tag, then
+  publishes. How to release is in `docs/development.md`
+- `internal/version`: the version, set by the Makefile
 - `internal/systems`: consoles, folder names and scraper IDs
 - `internal/config`: `config.toml`
 - `internal/romname`: what ROM names say: regions, revisions, discs, and which are versions of one game

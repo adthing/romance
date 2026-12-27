@@ -20,6 +20,7 @@ import (
 	"romance/internal/romname"
 	"romance/internal/store"
 	"romance/internal/systems"
+	"romance/internal/version"
 )
 
 // launchBox reads the LaunchBox Games Database, which is published as one big
@@ -171,7 +172,7 @@ func (l *launchBox) refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "romance/0.1")
+	req.Header.Set("User-Agent", version.UserAgent())
 	if l.usable() && l.info.ETag != "" {
 		req.Header.Set("If-None-Match", l.info.ETag)
 	}

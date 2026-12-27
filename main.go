@@ -21,6 +21,7 @@ import (
 	"romance/internal/library"
 	"romance/internal/scrape"
 	"romance/internal/store"
+	"romance/internal/version"
 	"romance/internal/web"
 )
 
@@ -31,7 +32,12 @@ func main() {
 	socket := flag.String("socket", "", "Unix socket that accepts reload requests (for development)")
 	reload := flag.Bool("reload", false, "restart the romance listening on -socket, then exit")
 	server := flag.Bool("server", false, "only run the server: no window, Quit button or log file")
+	showVersion := flag.Bool("version", false, "print the version, then exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("romance", version.Version)
+		return
+	}
 	log.SetFlags(log.Ltime)
 	exe, err := os.Executable() // before a rebuild replaces the file
 	if *reload {
