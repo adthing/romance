@@ -1,7 +1,8 @@
 # Working on romance
 
 romance is a single-user ROM manager: one Go binary with a server-rendered web
-UI. `README.md` covers what it does; `init.md` holds the original goals.
+UI. `README.md` introduces it to users, `docs` has the details, and `init.md` holds the
+original goals.
 
 ## Commands
 
@@ -125,14 +126,17 @@ card blocks. Follow these rules when you add or change a page.
 - Tests use temporary folders and fake HTTP servers, never the network or a real
   library. Export tests compare the whole card tree.
 - Forms are plain POST and redirect; pages must work without JavaScript.
-- When you change the UI or the built-in CSS (`app.css` or a theme), update the
-  docs in the same commit: theme authors rely on the README's Themes section for
-  variables and class names.
-- Class names and CSS variables listed in the README are used by people's themes.
+- Keep `README.md` short and for end users: what romance does, installing, first steps.
+  Details go in the matching page in `docs`. Credit anything new we rely on in
+  `docs/resources.md`, and thank it in the README.
+- When you change what users see or a setting, update its page in `docs` in the same
+  commit. For the UI or the built-in CSS (`app.css` or a theme) that includes
+  `docs/themes.md`: theme authors rely on it for variables and class names.
+- Class names and CSS variables listed in `docs/themes.md` are used by people's themes.
   Don't rename them casually.
 - Interface text is plain and short, and says what to do next.
 - Cocoon stays marked `Untested` until someone tries it on a device.
-- Cannoli is only an example in the README, the same as
+- Cannoli is only an example in `docs/frontends.md`, the same as
   `internal/export/testdata/cannoli.toml`. Once it has been tried on a device, build
   it in as a ready-made frontend. Check there: a disc folder that already has an
   `.m3u`, the artwork name it wants for one, and artwork for ROMs in subfolders.

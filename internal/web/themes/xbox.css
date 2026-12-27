@@ -1,5 +1,5 @@
 /* Built-in theme: Xbox (the 2001 console). A glowing green orb behind notched
-   metal plates. Variables are listed in the README. */
+   metal plates. Variables are listed in docs/themes.md. */
 :root {
   color-scheme: dark;
   --bg: #040804;

@@ -287,7 +287,7 @@ func SaveLayout(dir, file, sum string, l Layout) (string, error) {
 		return file, ErrLayoutChanged
 	}
 	var b bytes.Buffer
-	b.WriteString("# A frontend for romance. README.md explains these settings.\n")
+	b.WriteString("# A frontend for romance. docs/frontends.md explains these settings.\n")
 	if err := toml.NewEncoder(&b).Encode(l); err != nil {
 		return file, err
 	}
