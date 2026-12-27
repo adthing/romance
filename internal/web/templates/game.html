@@ -8,14 +8,17 @@
     <p class="path">{{$g.Path}}</p>
     {{with $g.Identity}}<p class="muted">Recognised by Hasheous as {{.Name}}</p>{{end}}
     {{if $g.Missing}}<p class="notice notice-warn">This file is no longer in your library. Your choices are kept in case it comes back.</p>{{end}}
-    {{range $g.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
-    {{range .Same}}<p class="notice notice-warn">Looks identical to <a href="/games/{{.ID}}">{{.Path}}</a>. Both are exported if both are selected.</p>{{end}}
     {{with $g.Pick "meta"}}{{with .Meta}}<dl class="facts">{{with .Developer}}<div><dt>Developer</dt> <dd>{{.}}</dd></div>{{end}}{{with .Publisher}}<div><dt>Publisher</dt> <dd>{{.}}</dd></div>{{end}}{{with .Released}}<div><dt>Released</dt> <dd>{{.}}</dd></div>{{end}}{{with .Genre}}<div><dt>Genre</dt> <dd>{{.}}</dd></div>{{end}}{{with .Players}}<div><dt>Players</dt> <dd>{{.}}</dd></div>{{end}}{{with .Percent}}<div><dt>Rating</dt> <dd>{{.}}%</dd></div>{{end}}</dl>{{end}}{{end}}
     {{if .Sets}}<div class="chips"><span class="muted">Sets</span>
     {{range .Sets}}<form method="post" action="/sets/{{.ID}}/game"><input type="hidden" name="game" value="{{$g.ID}}"><input type="hidden" name="back" value="/games/{{$g.ID}}">{{if not .In}}<input type="hidden" name="in" value="1">{{end}}<button class="chip" aria-pressed="{{.In}}">{{.Name}}</button></form>{{end}}</div>{{end}}
     <p><a class="button" href="#find">Find more choices</a> <a class="button" href="#details">Edit details</a></p>
   </div>
 </div>
+
+{{if .Issues}}<section id="issues" class="picker"><h2>Issues</h2>
+<ul class="rows">{{range .Issues}}<li{{if .Ignored}} class="muted"{{end}}><div class="issue">{{if .Ignored}}<span class="tag">Ignored</span>{{else}}{{template "level" .Kind}}{{end}}
+  <p>{{.Text}} {{if .Other}}<a href="/games/{{.Other}}">Open the other game</a>. {{.Kind.About}}{{else}}{{.HowTo}}{{end}}</p></div>
+  {{template "ignore" dict "Action" (printf "/games/%s/ignore" $g.ID) "Key" .Key "Ignored" .Ignored "Back" (printf "/games/%s" $g.ID) "About" .Kind.Title}}</li>{{end}}</ul></section>{{end}}
 
 {{if .Versions}}<section id="versions" class="picker"><h2>Other versions <small class="muted">{{len .Versions}}</small></h2>
 <ul class="rows">{{range .Versions}}<li><a href="/games/{{.ID}}"><strong>{{.Base}}</strong></a> <span class="muted">{{size .Size}}</span></li>{{end}}</ul></section>{{end}}

@@ -13,6 +13,9 @@
 {{else if .P.Changes}}<form class="actions" method="post" action="/devices/{{.D.ID}}/export"><input type="hidden" name="token" value="{{.P.Token}}"><button class="primary">Export {{plural .P.Changes "change" "changes"}}</button> <a class="button" href="/devices/{{.D.ID}}">Cancel</a></form>
 {{else}}<p>Nothing to do. <a href="/devices/{{.D.ID}}">Back</a></p>{{end}}
 </section>
+{{if .Issues}}<details class="panel"><summary>{{if eq (len .Issues) 1}}1 of these games has an issue{{else}}{{len .Issues}} of these games have issues{{end}}</summary>
+<p class="muted">You can still export them, but they may not work on the device.</p>
+<ul class="rows">{{range .Issues}}<li><div class="issue"><a href="/games/{{.Game.ID}}#issues"><strong>{{.Game.Title}}</strong></a> {{template "level" .Kind}}<p>{{.Text}}</p></div></li>{{end}}</ul></details>{{end}}
 {{range .Sections}}{{if .Systems}}<section class="panel">
 <h2>{{.Title}} <span class="count">{{plural (len .Ops) "file" "files"}}</span></h2>
 {{with .Help}}<p class="muted">{{.}}</p>{{end}}

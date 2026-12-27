@@ -79,10 +79,10 @@ func TestDiscGames(t *testing.T) {
 		t.Fatalf("%d games: %v", len(g), g)
 	}
 	x := g[p+"Xeno"]
-	if x == nil || x.Launch != p+"Xeno/Xeno.m3u" || len(x.Files) != 5 || len(x.Warnings) != 1 || !strings.Contains(x.Warnings[0], "letter case") {
+	if x == nil || x.Launch != p+"Xeno/Xeno.m3u" || len(x.Files) != 5 || kinds(x) != "case" {
 		t.Fatalf("%+v", x)
 	}
-	if b := g[p+"Broken"]; len(b.Warnings) != 1 || !strings.Contains(b.Warnings[0], "missing file") {
+	if b := g[p+"Broken"]; kinds(b) != "missing" {
 		t.Fatalf("%+v", b)
 	}
 	if o := g[p+"Loose.cue"]; o == nil || len(o.Files) != 2 {

@@ -15,7 +15,7 @@
 <header class="topbar">
   {{if or (eq .Nav "stopped") (eq .Nav "restarting")}}<span class="brand">romance</span>{{else}}<a class="brand" href="/">romance</a>
   <nav class="nav">
-    <a href="/" {{if or (eq .Nav "games") (eq .Nav "game") (eq .Nav "covers")}}aria-current="page"{{end}}>Games</a>
+    <a href="/" {{if or (eq .Nav "games") (eq .Nav "game") (eq .Nav "covers") (eq .Nav "issues")}}aria-current="page"{{end}}>Games</a>
     <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
     <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview") (eq .Nav "frontends") (eq .Nav "frontend")}}aria-current="page"{{end}}>Devices</a>
     <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>
@@ -34,6 +34,10 @@
 {{define "cover"}}<span class="cover">{{with .Pick "boxart"}}<img src="/games/{{$.ID}}/image/{{.ID}}" alt="" loading="lazy">{{else}}<span class="cover-empty">{{short $.System}}</span>{{end}}</span>{{end}}
 
 {{define "title"}}{{name .}}{{with tags .}} <span class="tags">{{.}}</span>{{end}}{{end}}
+
+{{define "level"}}{{if eq .Level 0}}<span class="tag tag-stop">Won't work</span>{{else if eq .Level 1}}<span class="tag tag-warn">May not work</span>{{else}}<span class="tag">Worth a look</span>{{end}}{{end}}
+
+{{define "ignore"}}<form method="post" action="{{.Action}}"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="back" value="{{.Back}}">{{if not .Ignored}}<input type="hidden" name="ignore" value="1">{{end}}<button class="button">{{if .Ignored}}Show again{{else}}Ignore{{end}}<span class="sr-only">: {{.About}}</span></button></form>{{end}}
 
 {{define "pager"}}{{if gt .Pages 1}}<nav class="pager" aria-label="Pages">
 {{if gt .Page 1}}<a class="button" href="{{.Prev}}">Previous</a>{{end}}

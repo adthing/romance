@@ -84,6 +84,27 @@ For DOS, IBM PC, ScummVM, Wii U, PS3 and PS Vita, each game must be a single fil
 such as a `.zip` or `.wua`. Folders of loose game files are skipped, and the scan
 says which.
 
+## Issues
+
+Each scan also looks for games that may not work. When it finds some, there is a link
+above the game list to the **Issues** page, which explains each type and how to fix it:
+
+- **Won't work**: a `.cue` or `.m3u` that names a missing file, empty or wrong files,
+  files that must be unpacked first (`.ecm`, `.ape`), and games in another console's folder.
+- **May not work**: files smaller than the game says it is, names that differ in capitals,
+  disc images without a `.cue`, names a memory card can't store, and disc folders not named
+  after their game. The last one is only checked if a device uses NextUI or MinUI, or you
+  have no devices yet.
+- **Worth a look**: games marked `[b]`, a bad copy, and identical files.
+
+It also lists what the scan left out, such as folders it didn't recognise. romance never
+changes your ROMs: fix the files yourself, then scan again. **Ignore** hides an issue until
+the game's files change. An export's preview lists the selected games with issues, but you
+can still export them.
+
+Content is checked for NES, Game Boy, Game Boy Color, Game Boy Advance and Genesis games
+that aren't zipped. This finds obvious damage, not every bad copy.
+
 ## Sources
 
 | Source | Finds | Key |
@@ -262,7 +283,7 @@ A theme loads after the default styles.
   (cover size), `--font`.
 - More variables: `--shell` and `--shell-text` (top bar), `--edge` (outlines of
   buttons and fields), `--go` and `--go-text` (the main button), `--stop`
-  (deleting), `--new` and `--new-text` (new choices).
+  (deleting, and what won't work), `--new` and `--new-text` (new choices).
 - Classes: `.topbar`, `.brand`, `.nav`, `.main`, `.sidebar`, `.toolbar`, `.panel`,
   `.grid`, `.card`, `.cover`, `.card-title`, `.card-meta`, `.tag`, `.notice`,
   `.game-head`, `.picker`, `.option`, `.selected`, `.chip`, `.rows`.
@@ -272,7 +293,8 @@ A theme loads after the default styles.
   `.tag-new`, `.notice-new`, `.notice-warn`, `.notice-error`, `.texts`,
   `.filters` (the filters in use above the games), `.versions` (a link to a game's versions),
   `.edit` (the details form), `.fields` and `.rule` (short fields side by side),
-  `.quit` (the Quit button in the top bar), `.set-row` (a set, device or frontend), `.folders` (a frontend's console folders).
+  `.issues` (a type of issue and its games), `.issue` (what is wrong with one game), `.issue-scan`,
+  `.quit` (the Quit button in the top bar), `.set-row` (a set, device, frontend or issue), `.folders` (a frontend's console folders).
 - The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
   `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.
 - `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.

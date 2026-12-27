@@ -167,6 +167,15 @@ h2 .tags { font-size: .9em; }
 .set-row .button { position: relative; }
 .set-row .blocks { flex: 0 1 300px; gap: 3px; margin: 0 0 0 auto; }
 .set-row .row-end { min-width: 13rem; justify-content: flex-end; }
+/* A type of issue, then its games. */
+.issues { margin-bottom: 2rem; }
+.issues h2 { margin-bottom: .25rem; }
+.issues > p { max-width: 75ch; margin: 0 0 .75rem; }
+.issues .set-row { margin-bottom: .5rem; }
+.issues .set-row .row-end { min-width: 0; flex: none; }
+.issue { flex: 1 1 20rem; min-width: 0; max-width: 75ch; overflow-wrap: anywhere; }
+.issue p { margin: .15rem 0 0; }
+.issue-scan { margin-bottom: 1.5rem; }
 .set-covers { display: flex; flex: none; gap: .4rem; }
 .set-covers .cover { width: 64px; border-radius: var(--radius); }
 .row-end { display: flex; align-items: center; gap: .75rem; }

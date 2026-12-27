@@ -161,6 +161,21 @@ func (l *Library) Scan(ctx context.Context, progress func(done, total int, curre
 		}
 		progress(i, len(all), f.path)
 		old := known[f.path]
+		var content []store.Issue // found by reading the files, which is only done once
+		checked := 0
+		if old != nil && old.Checked == checkVersion && old.System == f.system && sameFiles(old.Files, f.files) {
+			checked = checkVersion
+			for _, i := range old.Issues {
+				if readsContent(i) {
+					content = append(content, i)
+				}
+			}
+		} else if is, err := contentIssues(root, f.system, f.files); err != nil {
+			w.problem(f.path + ": " + reason(err))
+		} else {
+			content, checked = is, checkVersion
+		}
+		issues := slices.Concat(f.issues, nameIssues(f.system, f.entry), content)
 		if old == nil || !sameFiles(old.Files, f.files) {
 			quick, err := quickHash(root, f.files)
 			if err != nil {
@@ -171,6 +186,7 @@ func (l *Library) Scan(ctx context.Context, progress func(done, total int, curre
 			switch m := gone[quick]; {
 			case old != nil:
 				g = old.Clone()
+				g.Ignored = nil // it may be another file now
 				r.Changed++
 			case len(m) == 1 && m[0].System == f.system && !claimed[m[0].ID]:
 				g = m[0].Clone()
@@ -184,13 +200,14 @@ func (l *Library) Scan(ctx context.Context, progress func(done, total int, curre
 			}
 			g.Files, g.Quick = f.files, quick
 			old = g
-		} else if old.Missing || old.System != f.system || !slices.Equal(old.Warnings, f.warnings) {
+		} else if old.Missing || old.System != f.system || old.Checked != checked || !slices.Equal(old.Issues, issues) {
 			old = old.Clone()
 		}
 		g := old
 		if g != known[f.path] {
 			g.Path, g.IsDir, g.Launch = f.path, f.isDir, f.launch
-			g.System, g.Folder, g.Warnings, g.Missing = f.system, f.folder, f.warnings, false
+			g.System, g.Folder, g.Missing = f.system, f.folder, false
+			g.Issues, g.Checked = issues, checked
 		}
 		n, err := l.importArt(g, g != known[f.path])
 		if err != nil {
@@ -353,7 +370,7 @@ func changedOr(g *store.Game, changed bool) *store.Game {
 func Duplicates(games []*store.Game) map[string][]*store.Game {
 	by := map[string][]*store.Game{}
 	for _, g := range games {
-		if !g.Missing {
+		if !g.Missing && g.Size() > 0 { // empty files are a problem of their own
 			by[g.Quick] = append(by[g.Quick], g)
 		}
 	}

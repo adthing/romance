@@ -17,9 +17,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"romance/internal/config"
+	"romance/internal/romname"
 	"romance/internal/store"
 	"romance/internal/systems"
 )
@@ -429,14 +429,8 @@ func badName(p string) string {
 		return "the name isn't safe to use"
 	}
 	for part := range strings.SplitSeq(p, "/") {
-		if strings.ContainsAny(part, `<>:"\|?*`) || strings.ContainsFunc(part, unicode.IsControl) {
-			return "the name has a character FAT can't store"
-		}
-		if strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
-			return "FAT can't store names ending in a dot or space"
-		}
-		if len(part) > 255 {
-			return "the name is too long"
+		if why := romname.CardProblem(part); why != "" {
+			return why
 		}
 	}
 	return ""

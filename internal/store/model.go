@@ -94,19 +94,39 @@ type Lookup struct {
 	Found bool      `json:"found"`
 }
 
+// Issue is something wrong with a game's files. Its kinds are listed in the
+// library package.
+type Issue struct {
+	Kind  string `json:"kind"`
+	File  string `json:"file"` // relative to the ROM root
+	Text  string `json:"text"`
+	Fix   string `json:"fix,omitempty"`   // what to do, if it is more than the kind says
+	Other string `json:"other,omitempty"` // ID of the other game, if it is about two
+}
+
+// Key tells a game's issues apart, so that one can be ignored.
+func (i Issue) Key() string {
+	if i.Other != "" {
+		return i.Kind + "|" + i.Other
+	}
+	return i.Kind + "|" + i.Text
+}
+
 // Game is one entry in the library: a file, or a folder holding a multi-disc game.
 type Game struct {
-	ID       string    `json:"id"`
-	System   string    `json:"system"`
-	Folder   string    `json:"folder"` // system folder name
-	Path     string    `json:"path"`   // relative to the ROM root, always with slashes
-	IsDir    bool      `json:"is_dir,omitempty"`
-	Launch   string    `json:"launch"` // file the emulator opens, relative to the ROM root
-	Files    []File    `json:"files"`
-	Quick    string    `json:"quick"`
-	Warnings []string  `json:"warnings,omitempty"`
-	Missing  bool      `json:"missing,omitempty"`
-	Added    time.Time `json:"added"`
+	ID      string    `json:"id"`
+	System  string    `json:"system"`
+	Folder  string    `json:"folder"` // system folder name
+	Path    string    `json:"path"`   // relative to the ROM root, always with slashes
+	IsDir   bool      `json:"is_dir,omitempty"`
+	Launch  string    `json:"launch"` // file the emulator opens, relative to the ROM root
+	Files   []File    `json:"files"`
+	Quick   string    `json:"quick"`
+	Issues  []Issue   `json:"issues,omitempty"`  // found by the last scan
+	Ignored []string  `json:"ignored,omitempty"` // keys of issues the user doesn't want to see
+	Checked int       `json:"checked,omitempty"` // version of the checks last run on the files' content
+	Missing bool      `json:"missing,omitempty"`
+	Added   time.Time `json:"added"`
 
 	Hashes     *Hashes           `json:"hashes,omitempty"`
 	Identity   *Identity         `json:"identity,omitempty"`
@@ -207,7 +227,7 @@ func (g *Game) AddCandidate(c Candidate) bool {
 func (g *Game) Clone() *Game {
 	n := *g
 	n.Files = slices.Clone(g.Files)
-	n.Warnings = slices.Clone(g.Warnings)
+	n.Issues, n.Ignored = slices.Clone(g.Issues), slices.Clone(g.Ignored)
 	n.Candidates = slices.Clone(g.Candidates)
 	n.History = slices.Clone(g.History)
 	n.Selected = maps.Clone(g.Selected)
@@ -249,5 +269,6 @@ type Device struct {
 }
 
 type Settings struct {
-	Theme string `json:"theme,omitempty"`
+	Theme   string   `json:"theme,omitempty"`
+	Ignored []string `json:"ignored,omitempty"` // notes about the library the user doesn't want to see
 }

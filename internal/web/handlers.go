@@ -77,12 +77,11 @@ func readFilter(r *http.Request) filter {
 	return filter{r.FormValue("system"), r.FormValue("show"), readRule(r)}
 }
 
-func (s *Server) match(f filter) []*store.Game {
+// match lists the games a filter shows. found is what is wrong with each.
+func (s *Server) match(f filter, found map[string][]library.Issue) []*store.Game {
 	all := s.St.Games()
-	var dups, versions map[string][]*store.Game
+	var versions map[string][]*store.Game
 	switch f.Show {
-	case "warnings":
-		dups = library.Duplicates(all)
 	case "versions":
 		versions = s.St.Versions()
 	}
@@ -101,7 +100,7 @@ func (s *Server) match(f filter) []*store.Game {
 				continue
 			}
 		case "warnings":
-			if len(g.Warnings) == 0 && dups[g.ID] == nil {
+			if !slices.ContainsFunc(found[g.ID], func(i library.Issue) bool { return !i.Ignored }) {
 				continue
 			}
 		case "versions":
@@ -140,7 +139,8 @@ func (s *Server) systemCounts() (out []systemCount, total int) {
 
 func (s *Server) games(w http.ResponseWriter, r *http.Request) {
 	f := readFilter(r)
-	gs := s.match(f)
+	found := s.issues()
+	gs := s.match(f, found)
 	pages := max(1, (len(gs)+pageSize-1)/pageSize)
 	n, _ := strconv.Atoi(r.FormValue("page"))
 	n = min(max(n, 1), pages)
@@ -148,9 +148,9 @@ func (s *Server) games(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "games", "Games", map[string]any{
 		"Filter": f, "Parts": ruleParts(f.Rule), "Choices": s.choices(f.Rule), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total,
 		"Systems": counts, "Page": n, "Pages": pages, "Prev": f.With("page", fmt.Sprint(n-1)), "Next": f.With("page", fmt.Sprint(n+1)),
-		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Report": s.Lib.Report(), "Library": s.Cfg.Library,
+		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Issues": found, "IssueCount": s.issueList(found, false).Count, "Library": s.Cfg.Library,
 		"ConfigFile": s.Cfg.File, "Here": r.URL.RequestURI(), "Shows": [][2]string{
-			{"", "All games"}, {"noart", "No box art"}, {"review", "New choices"}, {"warnings", "Warnings"}, {"versions", "Several versions"}, {"missing", "Missing files"}},
+			{"", "All games"}, {"noart", "No box art"}, {"review", "New choices"}, {"warnings", "With issues"}, {"versions", "Several versions"}, {"missing", "Missing files"}},
 	})
 }
 
@@ -186,7 +186,7 @@ func (s *Server) StartScan() error {
 			return err
 		}
 		for _, u := range rep.Unknown {
-			h.Problem("Folder not recognised: %s. Add it under [folders] in config.toml.", u)
+			h.Problem("%s", unknownFolder(u))
 		}
 		for _, p := range rep.Problems {
 			h.Problem("%s", p)
@@ -209,7 +209,7 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 	do, all := strings.CutSuffix(r.FormValue("do"), "-all")
 	if all {
 		ids = nil
-		for _, g := range s.match(readFilter(r)) {
+		for _, g := range s.match(readFilter(r), s.issues()) {
 			ids = append(ids, g.ID)
 		}
 	}
@@ -328,7 +328,7 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, "game", g.Title(), map[string]any{
 		"Game": g, "Kinds": kinds, "Fresh": fresh, "None": none, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
-		"Same": library.Duplicates(s.St.Games())[g.ID], "Versions": versions, "Details": form, "Failed": failed(r), "Wrong": wrong(r), "Genres": s.choices(store.Rule{}).Genres,
+		"Issues": s.issues()[g.ID], "Versions": versions, "Details": form, "Failed": failed(r), "Wrong": wrong(r), "Genres": s.choices(store.Rule{}).Genres,
 		"Text": text, "ArtKinds": store.ArtKinds,
 	})
 }
@@ -380,7 +380,7 @@ func compareCovers(g *store.Game, region string) (coverRow, bool) {
 // one is chosen.
 func (s *Server) covers(w http.ResponseWriter, r *http.Request) {
 	system, region := r.FormValue("system"), r.FormValue("region")
-	gs := s.match(filter{System: system})
+	gs := s.match(filter{System: system}, nil)
 	has := map[string]bool{}
 	for _, g := range gs {
 		for _, c := range g.Candidates {
@@ -973,7 +973,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 			secs = append(secs, x)
 		}
 	}
-	s.render(w, r, "preview", "Preview: "+d.Name, map[string]any{"D": d, "P": p, "Sections": secs, "Same": len(p.Of(export.Same))})
+	s.render(w, r, "preview", "Preview: "+d.Name, map[string]any{"D": d, "P": p, "Sections": secs, "Same": len(p.Of(export.Same)), "Issues": s.exportIssues(d)})
 }
 
 func (s *Server) export(w http.ResponseWriter, r *http.Request) {
@@ -1157,7 +1157,9 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/settings", "", errors.New("that theme file is gone"))
 		return
 	}
-	back(w, r, "/settings", "Saved", s.St.SaveSettings(store.Settings{Theme: t}))
+	v := s.St.Settings()
+	v.Theme = t
+	back(w, r, "/settings", "Saved", s.St.SaveSettings(v))
 }
 
 func (s *Server) theme(w http.ResponseWriter, r *http.Request) {
