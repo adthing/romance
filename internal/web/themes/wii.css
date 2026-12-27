@@ -1,5 +1,5 @@
 /* Built-in theme: Wii. The channel menu: striped white, glossy pills and tiles
-   that swell under a cyan ring. Variables are listed in the README. */
+   that swell under a cyan ring. Variables are listed in docs/themes.md. */
 :root {
   color-scheme: light;
   --bg: #ededf0;

@@ -55,14 +55,14 @@ func TestCannoli(t *testing.T) {
 	}
 }
 
-// People copy the example from the README, so it must be the tested one.
-func TestReadmeHasCannoli(t *testing.T) {
-	b, err := os.ReadFile("../../README.md")
+// People copy the example from the docs, so it must be the tested one.
+func TestDocsHaveCannoli(t *testing.T) {
+	b, err := os.ReadFile("../../docs/frontends.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(b), "```toml\n"+cannoli(t)+"```") {
-		t.Error("the Cannoli example in README.md differs from testdata/cannoli.toml")
+		t.Error("the Cannoli example in docs/frontends.md differs from testdata/cannoli.toml")
 	}
 }
 
