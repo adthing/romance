@@ -1,0 +1,9 @@
+{{define "content"}}
+<h1>Quit now?</h1>
+<section class="panel">
+  <p>Quitting stops what romance is doing:</p>
+  <ul>{{range .}}<li>{{.Title}}</li>{{end}}</ul>
+  <p class="muted">Files already copied to a card are kept. Export again later to copy the rest.</p>
+  <form method="post" action="/quit"><a class="button" href="/activity">Keep running</a> <button class="danger" name="anyway" value="1">Quit anyway</button></form>
+</section>
+{{end}}

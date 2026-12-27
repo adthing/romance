@@ -704,7 +704,7 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 	}
 	form := typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"})
 	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": s.presets(form.Preset), "Sets": s.St.Sets(),
-		"Form": form, "Failed": failed(r), "Wrong": wrong(r), "ArtKinds": store.ArtKinds})
+		"Form": form, "Failed": failed(r), "Wrong": wrong(r), "ArtKinds": store.ArtKinds, "Drives": export.Drives(s.Cfg)})
 }
 
 // again returns to a form after an error, with what was typed in its address.
@@ -794,7 +794,7 @@ func (s *Server) device(w http.ResponseWriter, r *http.Request) {
 	p, st := s.deviceState(d)
 	form := typed(r, d)
 	s.render(w, r, "device", d.Name, map[string]any{"D": d, "Form": form, "Wrong": wrong(r), "Preset": p, "State": st, "Presets": s.presets(form.Preset),
-		"Sets": s.St.Sets(), "Count": len(s.St.GamesIn(d.Sets)), "ArtKinds": store.ArtKinds})
+		"Sets": s.St.Sets(), "Count": len(s.St.GamesIn(d.Sets)), "ArtKinds": store.ArtKinds, "Drives": export.Drives(s.Cfg)})
 }
 
 func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {

@@ -33,6 +33,26 @@ saved in `config.toml`, take effect at once, and are never shown again.
 There is no login. By default only your own computer can connect; set `listen`
 to open it to your network.
 
+### As a desktop app
+
+romance can open in its own window, with a Quit button. Build it for the computer
+your SD cards plug into:
+
+    make install-linux   # adds romance to your applications menu
+    make app-mac         # dist/romance.app (MAC_ARCH=amd64 for an Intel Mac)
+    make app-windows     # dist/romance.exe
+
+`./romance -app` does the same without installing. The Mac and Windows apps are
+untested, and aren't signed: the first time, the system may ask you to allow them.
+
+- The window needs Chrome, Chromium, Edge or Brave. Without one, romance opens in a
+  tab of your default browser.
+- Closing the window leaves romance running. Opening it again brings the window back.
+  **Quit** stops it, and asks first if an export is running.
+- Your ROMs can be on a server: set `library` to the shared folder. Your choices are
+  kept on the computer running romance. Never let two copies use one data folder.
+- The log is `romance.log` in the data folder.
+
 ## Your ROM folder
 
 Both layouts work, with or without a `Roms` folder on top:
@@ -74,7 +94,8 @@ cover shows its size in pixels and its file size, as do the choices on a game's 
 ## Export
 
 1. Make a set, from single games, whole systems, or both.
-2. Add a device: the folder where its card is mounted, and its frontend.
+2. Add a device: the folder where its card is mounted, and its frontend. Removable
+   drives that are connected are suggested.
 3. Set up the card once, preview, then export.
 
 A set only decides which games go on a device. It isn't the same as a NextUI
@@ -199,7 +220,7 @@ A theme loads after the default styles.
 - More classes: `.listbar` (the bar above the games, which needs a background
   because games scroll under it), `.cover-tags`, `.card-info`, `.tags`, `.badge`,
   `.tag-new`, `.notice-new`, `.notice-warn`, `.notice-error`, `.texts`,
-  `.set-row` (a set, device or frontend), `.folders` (a frontend's console folders).
+  `.quit` (the Quit button in the top bar), `.set-row` (a set, device or frontend), `.folders` (a frontend's console folders).
 - The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
   `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.
 - `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.

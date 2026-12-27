@@ -40,6 +40,7 @@ type Server struct {
 	Scrape *scrape.Manager
 	Export *export.Exporter
 	Jobs   *jobs.Manager
+	Quit   func() // stops romance; nil unless it runs as a desktop app
 
 	pages map[string]*template.Template
 }
@@ -136,11 +137,12 @@ type page struct {
 	Notice string
 	Error  string
 	Active int
+	App    bool // show the Quit button
 	Data   any
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name, title string, data any) {
-	p := page{Title: title, Nav: name, Theme: s.St.Settings().Theme, Notice: r.URL.Query().Get("ok"), Error: sentence(r.URL.Query().Get("error")), Data: data}
+	p := page{Title: title, Nav: name, Theme: s.St.Settings().Theme, Notice: r.URL.Query().Get("ok"), Error: sentence(r.URL.Query().Get("error")), App: s.Quit != nil, Data: data}
 	if wrong(r) != nil {
 		p.Error = "" // the form shows it
 	}
@@ -224,6 +226,10 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /settings", s.saveSettings)
 	m.HandleFunc("POST /settings/keys/{source}", s.saveKeys)
 	m.HandleFunc("GET /theme.css", s.theme)
+	m.HandleFunc("GET /app/id", s.appID)
+	if s.Quit != nil {
+		m.HandleFunc("POST /quit", s.quit)
+	}
 
 	// There is no login, so stop other websites from using romance through the
 	// user's browser: cross-site posts, and names that resolve to this machine.
