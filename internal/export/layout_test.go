@@ -50,9 +50,7 @@ func TestCannoli(t *testing.T) {
 	if p := e.plan(); p.Changes() != 0 || len(p.Of(Conflict)) != 0 || len(p.Warnings) != 0 {
 		t.Fatalf("a second export should have nothing to do: %+v", p)
 	}
-	if snapshot(t, e.lib) != before {
-		t.Fatal("the library was modified")
-	}
+	wantUnmodified(t, e.lib, before)
 }
 
 // People copy the example from the docs, so it must be the tested one.
