@@ -18,7 +18,7 @@
     {{if eq .ID $row.Used}}<span class="in-use">In use</span>{{else}}<form method="post" action="/games/{{$row.Game.ID}}/select"><input type="hidden" name="kind" value="boxart"><input type="hidden" name="candidate" value="{{.ID}}"><input type="hidden" name="back" value="{{$.Here}}#g-{{$row.Game.ID}}"><button>Use this</button></form>{{end}}
   </li>{{end}}</ul>
 </section>
-{{else}}<p class="empty">{{if .All}}No covers to compare yet.{{else}}No {{.RegionName}} covers found yet.{{end}} <a href="/?system={{.System}}">Find artwork</a> for these games first.</p>{{end}}
+{{else}}<p class="empty">{{if .All}}No covers to compare yet.{{else}}No {{.RegionName}} covers found yet.{{end}} <a href="/?system={{.System}}">Scrape these games</a> first.</p>{{end}}
 {{template "pager" .}}
-{{if and .Without .All}}<p class="muted">{{plural .Without "other game has" "other games have"}} nothing to compare yet. <a href="/?system={{.System}}">Find artwork</a> to get more covers.</p>{{else if .Without}}<p class="muted">{{plural .Without "other game has" "other games have"}} no {{.RegionName}} cover yet. Open a game and search for the title it had there, or add ScreenScraper keys in <a href="/settings">Settings</a> and scrape again.</p>{{end}}
+{{if and .Without .All}}<p class="muted">{{plural .Without "other game has" "other games have"}} nothing to compare yet. <a href="/?system={{.System}}">Scrape again</a> to look for more covers.</p>{{else if .Without}}<p class="muted">{{plural .Without "other game has" "other games have"}} no {{.RegionName}} cover yet. Open a game and search for the title it had there, or add ScreenScraper keys in <a href="/settings">Settings</a> and scrape again.</p>{{end}}
 {{end}}

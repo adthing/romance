@@ -51,6 +51,9 @@ code, .path { font-family: ui-monospace, monospace; font-size: .85em; overflow-w
 .sidebar nav { display: grid; margin-bottom: 1rem; }
 .sidebar a { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem .6rem; border-radius: var(--radius); color: var(--text); text-decoration: none; }
 .sidebar a[aria-current] { background: var(--surface); }
+.sidebar form { margin-bottom: .5rem; }
+.sidebar .menu > .panel { left: 0; right: auto; }
+.sidebar button + small { display: block; margin-top: .5rem; }
 .count { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 
 button, .button, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); padding: .4rem .75rem; }
@@ -191,28 +194,33 @@ h2 .tags { font-size: .9em; }
 .sources summary > :last-child, .source > :last-child { margin-left: auto; font-weight: 400; }
 .sources form { padding: 0 0 1rem 1.7rem; }
 .sources form p { margin: 0 0 .75rem; }
+/* The lists of games you can switch between. */
+.views { display: flex; gap: .25rem; margin-bottom: 1.1rem; overflow-x: auto; scrollbar-width: none; }
+.views a { padding: .35rem .6rem; border-radius: var(--radius); color: var(--text); text-decoration: none; white-space: nowrap; }
+.views a:hover { color: var(--accent); }
+.views a:focus-visible { outline-offset: -2px; }
+.views a[aria-current] { background: var(--surface); color: var(--accent); font-weight: 650; }
+.views .count, .views .badge { margin-left: .2rem; }
 /* The row above the games. Ticking one swaps search for what you can do with
    the ticked games. Both share a grid cell, so nothing below moves. */
-.listbar { position: sticky; top: 0; z-index: 2; display: grid; grid-template: "main info menu" auto / 1fr auto auto; gap: .5rem .75rem; align-items: center; margin: -.6rem -.3rem .6rem; padding: .6rem .3rem; background: var(--bg); }
+.listbar { position: sticky; top: 0; z-index: 2; display: grid; grid-template: "main info" auto / 1fr auto; gap: .5rem .75rem; align-items: center; margin: -.6rem -.3rem .6rem; padding: .6rem .3rem; background: var(--bg); }
 .listbar .toolbar { grid-area: main; margin: 0; }
 .list-info { grid-area: info; display: flex; gap: .75rem; }
 .tickbar { grid-row: 1; grid-column: main-start / info-end; display: flex; align-items: center; gap: .5rem; visibility: hidden; }
-.tickbar .menu { margin-left: auto; }
-.find { grid-area: menu; }
+.tickbar .quiet { margin-right: auto; }
 .ticked { color: var(--accent); }
-.for-ticked { display: none; }
 .bulk-form:is(.any-ticked, :has(input[name=game]:checked)) {
   .toolbar, .list-info { visibility: hidden; }
   .tickbar { visibility: visible; }
-  .for-ticked { display: inline-block; }
-  .for-all { display: none; }
 }
+/* Ticked games have their own Scrape button, so only one shows at a time. */
+.with-sidebar:has(.any-ticked, input[name=game]:checked) .scrape-list { visibility: hidden; }
 .menu { position: relative; }
 .menu > summary { list-style: none; }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu > summary::after { content: ""; display: inline-block; width: .4rem; height: .4rem; margin: 0 0 .2rem .5rem; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .menu[open] > summary { border-color: var(--accent); }
-.menu > .panel { position: absolute; right: 0; top: calc(100% + .4rem); width: 25rem; max-height: 70vh; margin: 0; overflow: auto; border-color: var(--edge); box-shadow: 0 8px 24px rgb(20 15 60 / .25); }
+.menu > .panel { position: absolute; z-index: 3; right: 0; top: calc(100% + .4rem); width: 25rem; max-height: 70vh; margin: 0; overflow: auto; border-color: var(--edge); box-shadow: 0 8px 24px rgb(20 15 60 / .25); }
 
 .scrapers { display: grid; gap: .5rem; }
 .scrapers label { display: grid; grid-template-columns: auto 9rem 1fr; gap: .6rem; align-items: center; }
@@ -245,12 +253,11 @@ progress::-webkit-progress-bar { background: var(--line); }
 progress::-webkit-progress-value { background: var(--accent); }
 
 @media (max-width: 760px) {
-  .listbar { grid-template: "main main" auto "info menu" auto / 1fr auto; }
-  .listbar .toolbar input[type=search] { flex-basis: 100%; }
-  .listbar .toolbar select { flex: 1; min-width: 0; }
-  .tickbar { grid-column: 1 / -1; }
-  .listbar .menu { position: static; } /* menus span the row instead */
-  .menu > .panel { left: .3rem; right: .3rem; top: 100%; width: auto; }
+  .listbar { grid-template: "main" auto "info" auto / minmax(0, 1fr); }
+  .listbar .toolbar input[type=search] { flex-basis: 0; }
+  .tickbar { grid-area: 1 / 1 / -1 / -1; flex-wrap: wrap; }
+  .listbar .menu, .sidebar .menu { position: static; } /* menus span the row instead */
+  .menu > .panel, .sidebar .menu > .panel { left: .3rem; right: .3rem; top: 100%; width: auto; }
   .set-row:has(.blocks) { flex-wrap: wrap; }
   .set-row .set-name { flex: 1; }
   .set-row .blocks { flex: 1 0 100%; order: 1; }
@@ -261,9 +268,9 @@ progress::-webkit-progress-value { background: var(--accent); }
   .with-sidebar { grid-template-columns: minmax(0, 1fr); }
   .game-head { grid-template-columns: 110px minmax(0, 1fr); gap: 1rem; }
   .with-sidebar { gap: .75rem; }
-  .sidebar { display: flex; gap: .5rem; align-items: center; min-width: 0; }
+  .sidebar { position: relative; display: flex; gap: .5rem; align-items: center; min-width: 0; }
   .sidebar nav { display: flex; flex: 1; min-width: 0; margin: 0; overflow-x: auto; scrollbar-width: none; }
-  .sidebar form { flex: none; }
+  .sidebar form { flex: none; margin: 0; }
   .sidebar a { white-space: nowrap; }
   :root { --cover: 130px; }
 }

@@ -42,7 +42,7 @@ func (s *Server) previewDelete(w http.ResponseWriter, r *http.Request) {
 		d["Confirm"], d["Button"] = "Delete this data for good. This can't be undone.", "Delete data for "+n
 	case "cache":
 		title = "Delete cached files"
-		d["Help"] = "Your artwork and choices stay. romance downloads these lists again the next time you find artwork; LaunchBox's is about 110 MB."
+		d["Help"] = "Your artwork and choices stay. romance downloads these lists again the next time you scrape; LaunchBox's is about 110 MB."
 		d["Confirm"], d["Button"] = "Delete these files.", "Delete cached files"
 	case "everything":
 		title = "Delete all romance data"

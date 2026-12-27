@@ -11,8 +11,19 @@
     {{end}}
   </nav>
   <form method="post" action="/scan"><button>Scan library</button></form>
+  {{if and .Games (ne .Filter.Show "missing")}}<form class="scrape-list" method="post" action="/bulk">
+    {{range $k, $v := .Filter.Values}}<input type="hidden" name="{{$k}}" value="{{index $v 0}}">{{end}}<input type="hidden" name="back" value="{{.Here}}">
+    <details class="menu" name="bulk"><summary class="button">Scrape</summary>
+      <div class="panel">{{template "scrape-fields" .}}
+        <button name="do" value="scrape-all">Scrape {{plural .Matches "game" "games"}}</button>
+        <small class="muted">{{if or .Filter.System .Filter.Show .Parts}}These are the games in the list now.{{else}}This is your whole library. To scrape less, choose a system, filter the list or tick games first.{{end}}</small>
+      </div>
+    </details>
+  </form>{{end}}
 </aside>
 <div>
+  <nav class="views" aria-label="Show">{{range .Views}}<a href="{{$.Filter.With "show" .ID}}" {{if eq .ID $.Filter.Show}}aria-current="true"{{end}}>{{.Name}} <span class="{{if and .Count (eq .ID "review")}}badge{{else}}count{{end}}">{{.Count}}</span></a>
+  {{end}}</nav>
   <form id="search" method="get" action="/"></form>
   <form method="post" action="/bulk" class="bulk-form" data-ticks="{{.Filter.With "" ""}}">
     {{range $k, $v := .Filter.Values}}<input type="hidden" name="{{$k}}" value="{{index $v 0}}">{{end}}<input type="hidden" name="back" value="{{.Here}}">
@@ -20,15 +31,15 @@
       <div class="toolbar" role="search">
         <input form="search" type="hidden" name="system" value="{{.Filter.System}}">
         <input form="search" type="search" name="q" value="{{.Filter.Q}}" placeholder="Search games" aria-label="Search games">
-        <select form="search" name="show" aria-label="Show" data-submit>{{range .Shows}}<option value="{{index . 0}}" {{if eq (index . 0) $.Filter.Show}}selected{{end}}>{{index . 1}}</option>{{end}}</select>
+        <input form="search" type="hidden" name="show" value="{{.Filter.Show}}">
+        <button form="search">Search</button>
         <details class="menu" name="bulk"><summary class="button">Filter</summary>
           <div class="panel">{{template "rule-fields" dict "Form" "search" "Rule" .Filter.Rule "Choices" .Choices}}
             <button form="search">Show games</button>
           </div>
         </details>
-        <button form="search">Search</button>
       </div>
-      <div class="list-info"><span class="muted">{{plural .Matches "game" "games"}}</span> <a href="/covers?system={{.Filter.System}}">Compare covers</a>{{if .IssueCount}} <a href="/issues">{{plural .IssueCount "issue" "issues"}}</a>{{end}}</div>
+      <div class="list-info"><a href="/covers?system={{.Filter.System}}">Compare covers</a>{{if .IssueCount}} <a href="/issues">{{plural .IssueCount "issue" "issues"}}</a>{{end}}</div>
       {{if and .Games (ne .Filter.Show "missing")}}
       <div class="tickbar">
         <strong class="ticked" role="status">Ticked games</strong>
@@ -41,19 +52,18 @@
             <button class="quiet" name="do" value="add-all">Add all {{.Matches}} in this list</button>
           </div>
         </details>
+        <details class="menu" name="bulk"><summary class="button">Scrape</summary>
+          <div class="panel">{{template "scrape-fields" .}}
+            <button name="do" value="scrape">Scrape ticked games</button>
+          </div>
+        </details>
       </div>
-      <details class="menu find" name="bulk"><summary class="button">Find artwork</summary>
-        <div class="panel">
-          {{template "scrapers" .Scrapers}}
-          <p><label><input type="checkbox" name="refresh" value="1"> Ask again even if asked in the last 30 days</label></p>
-          <button class="for-ticked" name="do" value="scrape">Find artwork for ticked games</button>
-          <button class="for-all" name="do" value="scrape-all">Find artwork for {{plural .Matches "game" "games"}}</button>
-        </div>
-      </details>
       {{end}}
     </div>
     {{if .Parts}}<p class="chips filters"><span class="muted">Only</span> {{range .Parts}}<a class="button chip" href="{{$.Filter.With .Field ""}}" title="Remove this filter">{{sentence .Text}} <span aria-hidden="true">×</span><span class="sr-only">, remove</span></a> {{end}}<a href="{{.Filter.Clear}}">Clear all</a>{{if not .Filter.Show}} <a href="{{.Filter.NewSet}}">Make a set of these</a>{{end}}</p>{{end}}
     {{if .Games}}
+    {{if .Keep}}<div class="notice notice-new"><span>Happy with what these games use now? The other choices stay on each game's page.{{with .Undecided}} {{plural . "game that still needs" "games that still need"}} a cover or details chosen will stay in this list.{{end}}</span> <button name="do" value="keep-all">Keep current choices for {{plural .Keep "game" "games"}}</button></div>
+    {{else if .Undecided}}<p class="notice">Open {{if eq .Undecided 1}}this game{{else}}each game{{end}} to choose a cover or details. Some were found, but romance wasn't sure which are right.</p>{{end}}
     {{if eq .Filter.Show "missing"}}<p class="notice">The last scan didn't find these files. Your choices are kept, and come back with the file. If a whole drive is missing, connect it and scan again. If they are gone for good, you can <a href="/settings/delete/missing">delete what romance kept</a>.</p>{{end}}
     <ul class="grid">
     {{range .Games}}<li class="card">
@@ -61,10 +71,15 @@
       <span class="card-meta">{{if ne $.Filter.Show "missing"}}<label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label>{{end}} <span class="card-info">{{if not $.Filter.System}}<span title="{{system .System}}">{{short .System}}</span> {{end}}{{if eq $.Filter.Show "versions"}}<span class="tags" title="{{.Base}}">{{tags .Base}}</span>{{else}}<span class="tags" title="{{tags .Title}}">{{tags .Title}}</span>{{end}}</span></span>
     </li>
     {{end}}</ul>
-    {{else}}<p class="empty">{{if and .Total (eq .Filter.Show "missing") (not .Parts)}}No files are missing. <a href="/">Show all games</a>{{else if .Total}}No games match. <a href="/">Clear search and filters</a>{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
+    {{else}}<p class="empty">{{if and .Total (eq .Filter.Show "missing") (not .Parts)}}No files are missing. <a href="/">Show all games</a>{{else if and .Total (eq .Filter.Show "review") (not .Parts)}}No new choices to look at. <a href="{{.Filter.With "show" ""}}">Show all games</a>{{else if .Total}}No games match. <a href="/">Clear search and filters</a>{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
   </form>
   {{template "pager" .}}
 </div>
 </div>
 {{end}}
+{{end}}
+{{define "scrape-fields"}}
+<p>Finds artwork and details, such as descriptions and genres. What you already chose is kept.</p>
+{{template "scrapers" .Scrapers}}
+<p><label><input type="checkbox" name="refresh" value="1"> Ask again even if asked in the last 30 days</label></p>
 {{end}}

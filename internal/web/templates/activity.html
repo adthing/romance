@@ -6,8 +6,8 @@
   <p><strong>{{.Percent}}%</strong>{{with amount .}} <span class="muted">{{.}}</span>{{end}}</p><p class="muted path">{{.Current}}</p>
   <form method="post" action="/activity/{{.ID}}/stop"><button>Stop</button></form>{{end}}
   {{with .Message}}<p>{{sentence .}}</p>{{end}}
-  {{if needsKeys .}}<p><a href="/settings">Check your keys in Settings</a>, then find artwork again.</p>{{end}}
-  {{with .Review}}<p>{{plural . "game has" "games have"}} new choices. What you already had was kept. <a href="/?show=review">See new choices</a> or <a href="/covers">compare covers</a>.</p>{{end}}
+  {{if needsKeys .}}<p><a href="/settings">Check your keys in Settings</a>, then scrape again.</p>{{end}}
+  {{with .Review}}<p>{{plural . "game has" "games have"}} new choices. What you already had was kept. <a href="/?show=review">See new choices</a>, where you can keep all your current ones at once, or <a href="/covers">compare covers</a>.</p>{{end}}
   {{if .Problems}}<details {{if not .Active}}open{{end}}><summary>{{plural (len .Problems) "note" "notes"}}</summary><ul class="ops">{{range .Problems}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
 </section>{{else}}<p class="muted">Scans, scraping and exports appear here.</p>{{end}}
 </div>{{end}}
