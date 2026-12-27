@@ -1,4 +1,5 @@
-# Extra flags for `make run`, e.g. make run ARGS="-server -listen 127.0.0.1:9000"
+# Extra flags for `make run`, e.g. make run ARGS="-listen 127.0.0.1:9000"
+# To try the window: make run ARGS="-server=false"
 ARGS ?=
 # Processor for the Mac app: arm64, or amd64 for Intel
 MAC_ARCH ?= arm64
@@ -11,8 +12,8 @@ ICONS := $(HOME)/.local/share/icons/hicolor/scalable/apps
 build: ## Build ./romance
 	go build -o romance .
 
-run: build ## Build and start romance
-	./romance -socket romance.sock $(ARGS)
+run: build ## Build and start romance, without its window
+	./romance -server -socket romance.sock $(ARGS)
 
 reload: build ## Rebuild and restart the romance started by make run
 	@./romance -socket romance.sock -reload
