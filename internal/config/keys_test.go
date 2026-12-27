@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,8 @@ func TestSaveKeys(t *testing.T) {
 	if strings.Count(string(b), "#") < strings.Count(template, "#") {
 		t.Error("lost comments")
 	}
-	if fi, _ := os.Stat(c.File); fi.Mode().Perm() != 0o600 {
+	// Windows has no such permissions: the user's profile folder is private there.
+	if fi, _ := os.Stat(c.File); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Error("readable by others:", fi.Mode())
 	}
 	if _, err := SaveKeys(c.File, "igdb", map[string]string{"client_id": "", "client_secret": ""}); err != nil {

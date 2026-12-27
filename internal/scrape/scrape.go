@@ -25,6 +25,7 @@ import (
 	"romance/internal/config"
 	"romance/internal/store"
 	"romance/internal/systems"
+	"romance/internal/version"
 )
 
 // Query describes what to look for.
@@ -436,7 +437,7 @@ func (c *client) doWith(ctx context.Context, h *http.Client, req *http.Request, 
 	if err := c.wait(ctx); err != nil {
 		return 0, nil, err
 	}
-	req.Header.Set("User-Agent", "romance/0.1")
+	req.Header.Set("User-Agent", version.UserAgent())
 	resp, err := h.Do(req.WithContext(ctx))
 	if err != nil {
 		if ctx.Err() != nil {

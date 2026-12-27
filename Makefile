@@ -3,14 +3,19 @@
 ARGS ?=
 # Processor for the Mac app: arm64, or amd64 for Intel
 MAC_ARCH ?= arm64
-APPS := $(HOME)/.local/share/applications
-ICONS := $(HOME)/.local/share/icons/hicolor/scalable/apps
+# What -version says. Releases get it from their tag: make package-linux VERSION=v0.1.0
+VERSION ?= dev
+V := $(VERSION:v%=%)
+LDFLAGS := -X romance/internal/version.Version=$(V)
+RELEASE := -trimpath -ldflags "-s -w $(LDFLAGS)"
+# macOS only accepts numbers: 0.1.0-rc.1 becomes 0.1.0, and dev 0.0.0
+MAC_VERSION := $(if $(filter dev,$(V)),0.0.0,$(firstword $(subst -, ,$(V))))
 
 .DEFAULT_GOAL := build
-.PHONY: app-windows app-mac install-linux build run reload test test-short check fmt sdcard clean help
+.PHONY: app-windows app-mac install-linux package-linux package-windows package-mac build run reload test test-short check fmt sdcard clean help
 
 build: ## Build ./romance
-	go build -o romance .
+	go build -ldflags "$(LDFLAGS)" -o romance .
 
 run: build ## Build and start romance, without its window
 	./romance -server -socket romance.sock $(ARGS)
@@ -19,20 +24,48 @@ reload: build ## Rebuild and restart the romance started by make run
 	@./romance -socket romance.sock -reload
 
 app-windows: ## Build dist/romance.exe, a desktop app
-	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui" -o dist/romance.exe .
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui $(LDFLAGS)" -o dist/romance.exe .
 
 app-mac: ## Build dist/romance.app (MAC_ARCH=amd64 for Intel)
 	rm -rf dist/romance.app
 	mkdir -p dist/romance.app/Contents/MacOS
-	CGO_ENABLED=0 GOOS=darwin GOARCH=$(MAC_ARCH) go build -o dist/romance.app/Contents/MacOS/romance .
+	CGO_ENABLED=0 GOOS=darwin GOARCH=$(MAC_ARCH) go build -ldflags "$(LDFLAGS)" -o dist/romance.app/Contents/MacOS/romance .
 	install -m 755 packaging/launch-mac.sh dist/romance.app/Contents/MacOS/launch
-	cp packaging/Info.plist dist/romance.app/Contents/Info.plist
+	sed 's|@VERSION@|$(MAC_VERSION)|' packaging/Info.plist > dist/romance.app/Contents/Info.plist
 
 install-linux: build ## Add romance to your applications menu
-	install -D -m 755 romance "$(HOME)/.local/bin/romance"
-	install -D -m 644 internal/web/static/icon.svg "$(ICONS)/romance.svg"
-	mkdir -p "$(APPS)"
-	sed 's|@BIN@|$(HOME)/.local/bin/romance|' packaging/romance.desktop > "$(APPS)/romance.desktop"
+	packaging/install.sh romance internal/web/static/icon.svg packaging/romance.desktop
+
+# The files on the releases page, in dist/release.
+package-linux: ## Package romance for Linux (amd64 and arm64)
+	mkdir -p dist/release
+	set -e; for arch in amd64 arm64; do \
+		dir=dist/package/linux-$$arch; rm -rf $$dir; mkdir -p $$dir/romance; \
+		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build $(RELEASE) -o $$dir/romance/romance .; \
+		install -m 755 packaging/install.sh $$dir/romance/; \
+		install -m 644 internal/web/static/icon.svg packaging/romance.desktop $$dir/romance/; \
+		tar -C $$dir --owner=0 --group=0 -czf dist/release/romance-$(V)-linux-$$arch.tar.gz romance; \
+	done
+
+package-windows: ## Package romance for Windows (amd64 and arm64)
+	mkdir -p dist/release
+	set -e; for arch in amd64 arm64; do \
+		dir=dist/package/windows-$$arch; rm -rf $$dir; mkdir -p $$dir; \
+		CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build -trimpath -ldflags "-s -w -H windowsgui $(LDFLAGS)" -o $$dir/romance.exe .; \
+		rm -f dist/release/romance-$(V)-windows-$$arch.zip; \
+		zip -qj dist/release/romance-$(V)-windows-$$arch.zip $$dir/romance.exe; \
+	done
+
+package-mac: app-mac ## Package romance for every Mac (needs a Mac)
+	mkdir -p dist/release dist/package/mac
+	set -e; for arch in amd64 arm64; do \
+		CGO_ENABLED=0 GOOS=darwin GOARCH=$$arch go build $(RELEASE) -o dist/package/mac/romance-$$arch .; \
+	done
+	lipo -create -output dist/romance.app/Contents/MacOS/romance dist/package/mac/romance-amd64 dist/package/mac/romance-arm64
+	codesign --force --sign - dist/romance.app/Contents/MacOS/romance
+	codesign --force --sign - dist/romance.app
+	rm -f dist/release/romance-$(V)-mac.zip
+	ditto -c -k --sequesterRsrc --keepParent dist/romance.app dist/release/romance-$(V)-mac.zip
 
 test: ## Run every test with the race detector
 	go test -race ./...
@@ -55,4 +88,4 @@ clean: ## Remove the built program (keeps testdata/sdcard)
 	rm -f romance
 
 help: ## List these commands
-	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-15s %s\n", $$1, $$2}' $(MAKEFILE_LIST)

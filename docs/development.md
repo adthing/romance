@@ -24,9 +24,28 @@ keep.
 - **A built-in frontend**: add a `Preset` in `internal/export/preset.go`. Try it first as
   [your own frontend](frontends.md), which needs no code.
 
-## Build for another system
+## Build the app
 
-From Linux, without the app packaging:
+    make                 # ./romance
+    make install-linux   # adds romance to your applications menu
+    make app-mac         # dist/romance.app (MAC_ARCH=amd64 for an Intel Mac)
+    make app-windows     # dist/romance.exe
 
-    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o romance-mac .
-    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o romance.exe .
+All of these work from Linux. To make the files on the releases page, in `dist/release`:
+
+    make package-linux package-windows VERSION=v0.1.0
+    make package-mac VERSION=v0.1.0   # needs a Mac
+
+## Publish a release
+
+GitHub Actions tests every push to `main` and every pull request on Linux, macOS and Windows,
+and builds the packages. You can download them from the run for 7 days.
+
+To publish, push a tag. Its name is the version:
+
+    git tag v0.1.0
+    git push origin v0.1.0
+
+The same tests run again, then the packages go on the releases page. If anything fails,
+nothing is published. A tag such as `v0.2.0-rc.1` makes a prerelease, which the latest-release
+link ignores.
