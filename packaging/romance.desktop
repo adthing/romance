@@ -2,7 +2,7 @@
 Type=Application
 Name=romance
 Comment=Manage ROMs and export them to handhelds
-Exec="@BIN@" -app
+Exec="@BIN@"
 Icon=romance
 Terminal=false
 Categories=Game;Utility;

@@ -7,8 +7,8 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 
 - `make check` before you finish: formatting, vet and all tests with `-race`.
 - `make test-short` while working. One package: `go test ./internal/export`.
-- `make run ARGS="-data /tmp/romance-dev -library /path/to/roms"` to try it.
-  Always pass `-data`; the default folder holds the user's real choices and keys.
+- `make run ARGS="-server -data /tmp/romance-dev -library /path/to/roms"` to try it.
+  Without `-server` it also opens a window. Always pass `-data`; the default folder holds the user's real choices and keys.
 - `make reload` after a change, if the user has `make run` going: it rebuilds and
   restarts that server with the same flags. It interrupts running jobs, so don't
   use it during an export. Startup errors show in the user's terminal.

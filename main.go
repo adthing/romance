@@ -29,7 +29,7 @@ func main() {
 	addr := flag.String("listen", "", "address to listen on (overrides config.toml)")
 	socket := flag.String("socket", "", "Unix socket that accepts reload requests (for development)")
 	reload := flag.Bool("reload", false, "restart the romance listening on -socket, then exit")
-	app := flag.Bool("app", appDefault == "true", "open romance in its own window, with a Quit button")
+	server := flag.Bool("server", false, "only run the server: no window, Quit button or log file")
 	flag.Parse()
 	log.SetFlags(log.Ltime)
 	exe, err := os.Executable() // before a rebuild replaces the file
@@ -39,14 +39,15 @@ func main() {
 			fmt.Println("romance reloaded")
 		}
 	} else if err == nil {
-		err = run(*data, *lib, *addr, *socket, *app)
+		err = run(*data, *lib, *addr, *socket, !*server)
 		if errors.Is(err, errReload) {
+			os.Setenv(reloadedEnv, "1")
 			err = syscall.Exec(exe, os.Args, os.Environ()) // returns only on failure
 		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "romance:", err)
-		if *app && !*reload {
+		if !*server && !*reload {
 			showError(err.Error())
 		}
 		os.Exit(1)
@@ -112,7 +113,7 @@ func run(data, lib, addr, socket string, app bool) error {
 		}
 	}
 	s.Scrape.Resume(j)
-	if app {
+	if app && os.Getenv(reloadedEnv) == "" { // after a reload the window is still there
 		if err := openWindow(appURL(ln.Addr().String())); err != nil {
 			log.Print(err)
 			go showError(err.Error())
