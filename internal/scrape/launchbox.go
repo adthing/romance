@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"romance/internal/artwork"
+	"romance/internal/romname"
 	"romance/internal/store"
 	"romance/internal/systems"
 )
@@ -148,11 +149,11 @@ func (l *launchBox) load(ctx context.Context, platform string) (*launchBoxIndex,
 	idx.byID, idx.byName, idx.byAlt = map[int]*launchBoxGame{}, map[string][]*launchBoxGame{}, map[string][]*launchBoxGame{}
 	for _, g := range idx.Games {
 		idx.byID[g.ID] = g
-		if n := Normalize(g.Meta.Title); n != "" {
+		if n := romname.Normalize(g.Meta.Title); n != "" {
 			idx.byName[n] = append(idx.byName[n], g)
 		}
 		for _, a := range g.Alt {
-			if n := Normalize(a); n != "" && !slices.Contains(idx.byAlt[n], g) {
+			if n := romname.Normalize(a); n != "" && !slices.Contains(idx.byAlt[n], g) {
 				idx.byAlt[n] = append(idx.byAlt[n], g)
 			}
 		}
@@ -307,7 +308,7 @@ func readLaunchBox(ctx context.Context, f io.ReaderAt, size int64) (map[string]*
 			}
 			images++
 			im := launchBoxImage{x.FileName, kind, x.Region}
-			if codes := RegionCodes(x.Region); len(codes) > 0 {
+			if codes := romname.RegionCodes(x.Region); len(codes) > 0 {
 				im.Region = codes[0]
 			}
 			g.Images = append(g.Images, im)
@@ -406,7 +407,7 @@ func (idx *launchBoxIndex) find(q Query, source string) []*launchBoxGame {
 	if n := idx.ROMs[strings.ToLower(name)]; n != "" {
 		name = n
 	}
-	want := Normalize(name)
+	want := romname.Normalize(name)
 	games := idx.byName[want]
 	if len(games) == 0 {
 		games = idx.byAlt[want]
@@ -431,7 +432,7 @@ func (idx *launchBoxIndex) find(q Query, source string) []*launchBoxGame {
 func (l *launchBox) candidates(g *launchBoxGame, rom string) []store.Candidate {
 	meta := g.Meta
 	out := []store.Candidate{{ID: store.HashID("launchbox", "meta", fmt.Sprint(g.ID)), Kind: store.MetaKind, Source: l.ID(), Title: meta.Title, Meta: &meta}}
-	regions := append(Regions(rom), "wor", "us", "eu", "jp")
+	regions := append(romname.Regions(rom), "wor", "us", "eu", "jp")
 	order := func(im launchBoxImage) int {
 		if i := slices.Index(regions, im.Region); i >= 0 {
 			return i
@@ -455,7 +456,7 @@ func (l *launchBox) candidates(g *launchBoxGame, rom string) []store.Candidate {
 // one from the ROM's own region is certain.
 func (l *launchBox) certain(cs []store.Candidate, rom string) []string {
 	var out []string
-	regions := Regions(rom)
+	regions := romname.Regions(rom)
 	for _, k := range append([]string{store.MetaKind}, store.ArtKinds...) {
 		var of []store.Candidate
 		for _, c := range cs {

@@ -120,7 +120,7 @@ type Game struct {
 
 // IsNew reports whether c is one of the choices the user hasn't dealt with yet.
 func (g *Game) IsNew(c Candidate) bool {
-	return g.Review && c.FoundAt.After(g.Seen) && c.Source != "upload" && c.Source != "library" && g.Selected[c.Kind] != c.ID
+	return g.Review && c.FoundAt.After(g.Seen) && c.Source != "upload" && c.Source != "edit" && c.Source != "library" && g.Selected[c.Kind] != c.ID
 }
 
 // Reviewed marks every choice found so far as seen.
@@ -224,13 +224,17 @@ func (g *Game) Clone() *Game {
 	return &n
 }
 
-// Set is a reusable list of games and whole systems.
+// Set is a reusable list of games and whole systems. Games in it by themselves
+// can be narrowed by a rule and to one version of each. Games the user added are
+// always kept.
 type Set struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	Systems  []string `json:"systems,omitempty"`
+	Only     Rule     `json:"only,omitzero"`
+	Version  string   `json:"version,omitempty"` // region to prefer when taking one version of each game, empty for all versions
 	Games    []string `json:"games,omitempty"`
-	Excluded []string `json:"excluded,omitempty"` // removed from a whole system
+	Excluded []string `json:"excluded,omitempty"` // taken out of what the set has by itself
 }
 
 // Device is an export target.

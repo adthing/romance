@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,7 +29,8 @@ type Store struct {
 
 	mu       sync.RWMutex
 	games    map[string]*Game
-	sorted   []*Game // nil when stale
+	sorted   []*Game            // nil when stale
+	versions map[string][]*Game // nil when stale
 	sets     map[string]*Set
 	devices  map[string]*Device
 	settings Settings
@@ -172,6 +174,10 @@ func (s *Store) Games() []*Game {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.sortLocked()
+}
+
+func (s *Store) sortLocked() []*Game {
 	if s.sorted == nil {
 		type keyed struct {
 			k string
@@ -190,6 +196,23 @@ func (s *Store) Games() []*Game {
 	return s.sorted
 }
 
+// Versions maps the ID of each game that has several versions to all of them.
+// Do not modify it.
+func (s *Store) Versions() map[string][]*Game {
+	s.mu.RLock()
+	out := s.versions
+	s.mu.RUnlock()
+	if out != nil {
+		return out
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.versions == nil {
+		s.versions = groupVersions(s.sortLocked())
+	}
+	return s.versions
+}
+
 // PutGame saves a new game, or replaces one.
 func (s *Store) PutGame(g *Game) error {
 	s.mu.Lock()
@@ -202,7 +225,7 @@ func (s *Store) PutGame(g *Game) error {
 func (s *Store) PutGames(gs []*Game) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.sorted = nil
+	s.sorted, s.versions = nil, nil
 	for _, g := range gs {
 		b, err := json.MarshalIndent(g, "", " ")
 		if err == nil {
@@ -221,7 +244,7 @@ func (s *Store) putLocked(g *Game) error {
 		return fmt.Errorf("saving game: %w", err)
 	}
 	s.games[g.ID] = g
-	s.sorted = nil
+	s.sorted, s.versions = nil, nil
 	return nil
 }
 
@@ -296,7 +319,7 @@ func (s *Store) DeleteMissing(ids []string) (int, error) {
 		root.Remove("art/" + id[:2])
 		root.Remove("games/" + id[:2])
 		delete(s.games, id)
-		s.sorted = nil
+		s.sorted, s.versions = nil, nil
 		done++
 	}
 	return done, nil
@@ -437,40 +460,18 @@ func (s *Store) SaveSettings(v Settings) error {
 	return nil
 }
 
-// Contains reports whether a set includes a game.
-func (c *Set) Contains(g *Game) bool {
-	if slices.Contains(c.Games, g.ID) {
-		return true
-	}
-	return slices.Contains(c.Systems, g.System) && !slices.Contains(c.Excluded, g.ID)
-}
-
 // GamesIn returns the present games included by any of the sets.
 func (s *Store) GamesIn(sets []string) []*Game {
-	systems, ids := map[string][]map[string]bool{}, map[string]bool{}
+	all, versions := s.Games(), s.Versions()
+	in := map[string]bool{}
 	for _, id := range sets {
-		c, ok := s.Set(id)
-		if !ok {
-			continue
-		}
-		for _, g := range c.Games {
-			ids[g] = true
-		}
-		ex := map[string]bool{}
-		for _, g := range c.Excluded {
-			ex[g] = true
-		}
-		for _, sys := range c.Systems {
-			systems[sys] = append(systems[sys], ex)
+		if c, ok := s.Set(id); ok {
+			maps.Copy(in, c.games(all, versions))
 		}
 	}
 	var out []*Game
-	for _, g := range s.Games() {
-		in := ids[g.ID]
-		for _, ex := range systems[g.System] {
-			in = in || !ex[g.ID]
-		}
-		if in && !g.Missing {
+	for _, g := range all {
+		if in[g.ID] {
 			out = append(out, g)
 		}
 	}

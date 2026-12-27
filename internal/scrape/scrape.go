@@ -162,6 +162,8 @@ func (m *Manager) SourceName(id string) string {
 		return "Your library"
 	case "upload":
 		return "Uploaded"
+	case "edit":
+		return "Written by you"
 	}
 	return id
 }

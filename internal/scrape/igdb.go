@@ -13,6 +13,7 @@ import (
 
 	"romance/internal/artwork"
 	"romance/internal/config"
+	"romance/internal/romname"
 	"romance/internal/store"
 )
 
@@ -176,7 +177,7 @@ func (i *igdb) Search(ctx context.Context, q Query) (Result, error) {
 			return ' '
 		}
 		return c
-	}, Clean(q.Name()))
+	}, romname.Clean(q.Name()))
 	if len(platforms) == 0 || strings.TrimSpace(text) == "" {
 		return r, nil
 	}
@@ -194,12 +195,12 @@ func (i *igdb) Search(ctx context.Context, q Query) (Result, error) {
 		return r, err
 	}
 
-	want := Normalize(q.Name())
+	want := romname.Normalize(q.Name())
 	same := func(g igdbGame) bool {
-		if id != 0 || Normalize(g.Name) == want {
+		if id != 0 || romname.Normalize(g.Name) == want {
 			return true
 		}
-		return slices.ContainsFunc(g.AltNames, func(n igdbName) bool { return Normalize(n.Name) == want })
+		return slices.ContainsFunc(g.AltNames, func(n igdbName) bool { return romname.Normalize(n.Name) == want })
 	}
 	matches := 0
 	for _, g := range games {

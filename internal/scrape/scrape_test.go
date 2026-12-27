@@ -18,6 +18,7 @@ import (
 
 	"romance/internal/config"
 	"romance/internal/jobs"
+	"romance/internal/romname"
 	"romance/internal/store"
 )
 
@@ -33,17 +34,17 @@ func TestNormalize(t *testing.T) {
 		"Wario Land - Super Mario Land 3":        "Wario Land - Super Mario Land 3 (World)",
 		"Phantasy Star II (USA, Europe) (Rev A)": "Phantasy Star 2",
 	} {
-		if Normalize(a) != Normalize(b) {
-			t.Errorf("%q=%q, %q=%q", a, Normalize(a), b, Normalize(b))
+		if romname.Normalize(a) != romname.Normalize(b) {
+			t.Errorf("%q=%q, %q=%q", a, romname.Normalize(a), b, romname.Normalize(b))
 		}
 	}
 	for a, b := range map[string]string{"Mega Man X (U)": "Mega Man (U)", "Street Fighter": "Street Fighter II", "Final Fantasy V": "Final Fantasy VI"} {
-		if Normalize(a) == Normalize(b) {
+		if romname.Normalize(a) == romname.Normalize(b) {
 			t.Errorf("%q and %q should differ", a, b)
 		}
 	}
 	for n, want := range map[string]string{"X (U) [!]": "us", "X (UE)": "us,eu", "X (USA, Europe) (En,Fr)": "us,eu", "X (JU) (REV 01)": "jp,us", "X (M6)": ""} {
-		got := Regions(n)
+		got := romname.Regions(n)
 		slices.Sort(got)
 		w := strings.Split(want, ",")
 		slices.Sort(w)

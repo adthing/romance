@@ -62,6 +62,10 @@ if (list) {
   });
   addEventListener("pageshow", load);
 }
+// "Edit details" opens the form it leads to.
+const openTarget = () => { const d = location.hash && document.getElementById(location.hash.slice(1)); if (d?.tagName === "DETAILS") d.open = true; };
+addEventListener("hashchange", openTarget);
+openTarget();
 // A picture that can't be loaded says so instead of showing a broken icon.
 document.addEventListener("error", (e) => {
   if (e.target.tagName !== "IMG") return;
