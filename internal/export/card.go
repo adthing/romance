@@ -45,7 +45,7 @@ type manifest struct {
 // card is an opened export target. FAT ignores letter case, so lookups do too,
 // even when the target is an ordinary folder.
 type card struct {
-	root *os.Root
+	root *os.Root                          // nil for a zip, which is planned like an empty card
 	dirs map[string]map[string]fs.FileInfo // lowercase folder -> lowercase name
 }
 
@@ -70,7 +70,11 @@ func unwrapPath(err error) error {
 	return err
 }
 
-func (c *card) Close() { c.root.Close() }
+func (c *card) Close() {
+	if c.root != nil {
+		c.root.Close()
+	}
+}
 
 // list reads a folder once. p must use the card's own spelling.
 func (c *card) list(p string) map[string]fs.FileInfo {
@@ -79,6 +83,9 @@ func (c *card) list(p string) map[string]fs.FileInfo {
 		return l
 	}
 	l := map[string]fs.FileInfo{}
+	if c.root == nil {
+		return l
+	}
 	if f, err := c.root.Open(p); err == nil {
 		if es, err := f.ReadDir(-1); err == nil {
 			for _, e := range es {
@@ -201,6 +208,9 @@ type CardState struct {
 // Check looks at a device's path without changing anything.
 func Check(cfg *config.Config, d *store.Device) CardState {
 	var s CardState
+	if d.Zip {
+		return CardState{OK: true, Free: -1, Total: -1}
+	}
 	if err := checkPath(cfg, d.Path); err != nil {
 		s.Problem = err.Error()
 		return s

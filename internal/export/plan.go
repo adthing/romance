@@ -59,6 +59,7 @@ type Op struct {
 type Plan struct {
 	Ops      []Op
 	Warnings []string
+	Notes    []string // worth knowing, but nothing is wrong
 	Free     int64
 	Total    int64  // size of the card, -1 if unknown
 	Token    string // changes whenever the plan does
@@ -141,23 +142,25 @@ func (e *Exporter) plan(d *store.Device) (*card, *Plan, *manifest, error) {
 		}
 		return nil, nil, nil, errors.New(s.Problem)
 	}
-	c, err := openCard(d.Path)
+	c, m, err := openTarget(d)
 	if err != nil {
-		return nil, nil, nil, err
-	}
-	m, err := c.manifest()
-	if err != nil {
-		c.Close()
 		return nil, nil, nil, err
 	}
 	games := e.St.GamesIn(d.Sets)
-	pl := &planner{e: e, d: d, preset: preset, c: c, m: m, want: map[string]string{}, max: maxFile(d.Path),
-		p: &Plan{Free: freeSpace(d.Path), Total: totalSpace(d.Path), games: len(games), gamelist: map[string]map[string]string{}}}
+	pl := &planner{e: e, d: d, preset: preset, c: c, m: m, want: map[string]string{}, max: 1 << 62,
+		p: &Plan{Free: -1, Total: -1, games: len(games), gamelist: map[string]map[string]string{}}}
+	if !d.Zip {
+		pl.max, pl.p.Free, pl.p.Total = maxFile(d.Path), freeSpace(d.Path), totalSpace(d.Path)
+	}
 	if err := pl.run(games); err != nil {
 		c.Close()
 		return nil, nil, nil, err
 	}
 	h := sha256.New()
+	if d.Zip {
+		pl.zipNotes()
+		fmt.Fprintln(h, "zip")
+	}
 	if l := preset.layout; l != nil {
 		fmt.Fprintf(h, "%+v\n", *l)
 		if l.Gone == GoneLeave {
@@ -169,6 +172,24 @@ func (e *Exporter) plan(d *store.Device) (*card, *Plan, *manifest, error) {
 	}
 	pl.p.Token = hex.EncodeToString(h.Sum(nil)[:12])
 	return c, pl.p, m, nil
+}
+
+// openTarget opens a device's card. For a zip it is an empty one, because
+// romance can't see where the zip will be extracted.
+func openTarget(d *store.Device) (*card, *manifest, error) {
+	if d.Zip {
+		return &card{dirs: map[string]map[string]fs.FileInfo{}}, &manifest{}, nil
+	}
+	c, err := openCard(d.Path)
+	if err != nil {
+		return nil, nil, err
+	}
+	m, err := c.manifest()
+	if err != nil {
+		c.Close()
+		return nil, nil, err
+	}
+	return c, m, nil
 }
 
 type planner struct {

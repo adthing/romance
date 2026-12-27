@@ -175,6 +175,19 @@ cover shows its size in pixels and its file size, as do the choices on a game's 
    drives that are connected are suggested.
 3. Set up the card once, preview, then export.
 
+If romance runs on another computer than the one your card is in, choose **Download a zip**
+for the device instead of a card folder. The preview then has a **Download zip** button.
+Extract the zip at the top of the card, so that its folders join the ones already there. Since
+romance can't see that card:
+
+- the zip always has every selected game, even those already on the card
+- games you took out of your sets stay on the card until you delete them
+- for ES-DE and Cocoon, extracting replaces each `gamelist.xml`, with any edits you made on
+  the device. Skip those files to keep yours.
+
+If a download fails partway, your browser says so and **Activity** says why. Start it again
+from the preview.
+
 A set can also:
 
 - take **only games that match** a filter, such as Game Boy Advance role-playing games

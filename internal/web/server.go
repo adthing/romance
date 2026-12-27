@@ -233,6 +233,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /devices/{id}/setup", s.setupDevice)
 	m.HandleFunc("GET /devices/{id}/preview", s.preview)
 	m.HandleFunc("POST /devices/{id}/export", s.export)
+	m.HandleFunc("POST /devices/{id}/zip", s.zip)
 	m.HandleFunc("POST /devices/{id}/delete", s.deleteDevice)
 	m.HandleFunc("GET /frontends/built-in/{id}", s.builtIn)
 	m.HandleFunc("POST /export/import", s.importFrontend) // not under /frontends, where a file could have this name

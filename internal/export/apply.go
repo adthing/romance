@@ -21,6 +21,9 @@ var ErrChanged = errors.New("something changed since the preview; check the new 
 
 // Apply carries out a plan. token must come from the plan the user approved.
 func (e *Exporter) Apply(ctx context.Context, d *store.Device, token string, h jobs.Handle) (err error) {
+	if d.Zip { // switched from a card since the preview
+		return ErrChanged
+	}
 	h.Progress(0, 0, "Checking the card")
 	c, p, m, err := e.plan(d)
 	if err != nil {
@@ -149,52 +152,24 @@ func (c *card) put(ctx context.Context, m *manifest, o Op, progress func(int64))
 		return w, err
 	}
 	tmp := tmpDir + "/" + store.NewID()
-	mtime := time.Now()
+	var mtime time.Time
 	err := func() error {
-		out, err := c.root.Create(tmp)
-		if err != nil {
-			return err
-		}
-		defer out.Close()
-		switch {
-		case o.gamelist != nil:
-			_, err = out.Write(o.gamelist)
-			progress(o.Size)
-		case o.art:
-			var b []byte
-			if b, err = os.ReadFile(o.src); err != nil {
-				return err
+		var out *os.File
+		defer func() {
+			if out != nil {
+				out.Close()
 			}
-			if o.png {
-				if b, err = artwork.PNG(b, o.width); err != nil {
-					return err
-				}
-			}
-			_, err = out.Write(b)
-			progress(o.Size)
-		default:
-			var in *os.File
-			if in, err = os.Open(o.src); err != nil {
-				return err
-			}
-			defer in.Close()
-			if fi, err := in.Stat(); err == nil {
-				mtime = fi.ModTime()
-			}
-			var n int64
-			n, err = io.Copy(out, &reader{ctx, in, progress})
-			if err == nil && n != o.Size {
-				err = errors.New("the file changed while it was being copied")
-			}
-		}
+		}()
+		err := o.copyTo(ctx, func(t time.Time) (w io.Writer, err error) {
+			mtime = t
+			out, err = c.root.Create(tmp)
+			return out, err
+		}, progress)
 		if err != nil {
 			return err
 		}
 		return out.Sync()
 	}()
-	if mtime.Year() < 1980 { // FAT can't store earlier dates
-		mtime = time.Now()
-	}
 	if err == nil {
 		err = c.root.Chtimes(tmp, mtime, mtime.Truncate(2*time.Second))
 	}
@@ -217,6 +192,50 @@ func (c *card) put(ctx context.Context, m *manifest, o Op, progress func(int64))
 	}
 	w.Size, w.MTime = fi.Size(), fi.ModTime().UTC()
 	return w, nil
+}
+
+// copyTo writes what o puts on the card, and is the same for a zip. It calls
+// start with the file's time once its source has been opened.
+func (o Op) copyTo(ctx context.Context, start func(time.Time) (io.Writer, error), progress func(int64)) error {
+	if o.gamelist != nil || o.art {
+		b := o.gamelist
+		if o.art {
+			var err error
+			if b, err = os.ReadFile(o.src); err != nil {
+				return err
+			}
+			if o.png {
+				if b, err = artwork.PNG(b, o.width); err != nil {
+					return err
+				}
+			}
+		}
+		out, err := start(time.Now())
+		if err != nil {
+			return err
+		}
+		_, err = out.Write(b)
+		progress(o.Size)
+		return err
+	}
+	in, err := os.Open(o.src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	mtime := time.Now()
+	if fi, err := in.Stat(); err == nil && fi.ModTime().Year() >= 1980 { // FAT and zip can't store earlier dates
+		mtime = fi.ModTime()
+	}
+	out, err := start(mtime)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(out, &reader{ctx, in, progress})
+	if err == nil && n != o.Size {
+		err = errors.New("the file changed while it was being copied")
+	}
+	return err
 }
 
 type reader struct {

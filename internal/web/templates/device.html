@@ -3,7 +3,11 @@
 <p class="muted">{{with frontendURL .Preset}}<a href="{{.}}">{{$.Preset.Name}}</a>{{else}}{{.Preset.Name}}{{end}}{{with .Preset.Summary}}: {{.}}{{end}}</p>
 {{if .Preset.Untested}}<p class="notice notice-warn">This frontend's export hasn't been tried on a real device.</p>{{end}}
 <section class="panel">
-{{if .State.OK}}
+{{if and .State.OK .D.Zip}}
+  <h2>Download</h2>
+  <p>{{plural .Count "game is" "games are"}} selected. Extract the zip at the top of your card.</p>
+  <a class="button primary" href="/devices/{{.D.ID}}/preview">Preview export</a>
+{{else if .State.OK}}
   <h2>Memory card</h2>
   {{template "card" dict "Blocks" (blocks .State.Total .State.Free 0 0)}}
   <p>{{size .State.Free}} free{{if gt .State.Total 0}} of {{size .State.Total}}{{end}}. {{plural .Count "game is" "games are"}} selected.</p>
@@ -21,5 +25,5 @@
   {{template "device-fields" .}}
   <button>Save</button>
 </form>
-<form method="post" action="/devices/{{.D.ID}}/delete" data-confirm="Remove this device from romance? Its card is left as it is."><button class="danger">Remove device</button></form>
+<form method="post" action="/devices/{{.D.ID}}/delete" data-confirm="Remove this device from romance?{{if not .D.Zip}} Its card is left as it is.{{end}}"><button class="danger">Remove device</button></form>
 {{end}}
