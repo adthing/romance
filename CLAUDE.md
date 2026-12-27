@@ -33,6 +33,8 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 ## Layout
 
 - `main.go`: flags, startup, shutdown
+- `app.go`, `app_unix.go`, `app_windows.go`: the desktop app: its window, a second
+  launch, error dialogs. `packaging` holds what the Mac and Linux apps need
 - `reload.go`: the socket behind `make reload`
 - `internal/systems`: consoles, folder names and scraper IDs
 - `internal/config`: `config.toml`

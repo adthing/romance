@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=romance
+Comment=Manage ROMs and export them to handhelds
+Exec="@BIN@" -app
+Icon=romance
+Terminal=false
+Categories=Game;Utility;

@@ -38,6 +38,9 @@ code, .path { font-family: ui-monospace, monospace; font-size: .85em; overflow-w
 .nav { display: flex; flex-wrap: wrap; gap: .25rem; }
 .nav a { padding: .3rem .8rem; border-radius: 99px; text-decoration: none; color: inherit; }
 .nav a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.quit { margin-left: auto; }
+.quit button { padding: .2rem .8rem; background: none; border-color: currentcolor; color: inherit; }
+@media (max-width: 560px) { .quit { order: 1; } .topbar:has(.quit) .nav { order: 2; } }
 .topbar :focus-visible { outline-color: var(--shell-text); }
 .nav a[aria-current] { background: var(--shell-text); color: var(--shell); font-weight: 650; }
 .sidebar a[aria-current] { color: var(--accent); font-weight: 650; }

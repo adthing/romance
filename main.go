@@ -26,9 +26,10 @@ import (
 func main() {
 	data := flag.String("data", config.DefaultDataDir(), "folder for romance's own files")
 	lib := flag.String("library", "", "ROM folder (overrides config.toml)")
-	listen := flag.String("listen", "", "address to listen on (overrides config.toml)")
+	addr := flag.String("listen", "", "address to listen on (overrides config.toml)")
 	socket := flag.String("socket", "", "Unix socket that accepts reload requests (for development)")
 	reload := flag.Bool("reload", false, "restart the romance listening on -socket, then exit")
+	app := flag.Bool("app", appDefault == "true", "open romance in its own window, with a Quit button")
 	flag.Parse()
 	log.SetFlags(log.Ltime)
 	exe, err := os.Executable() // before a rebuild replaces the file
@@ -38,24 +39,37 @@ func main() {
 			fmt.Println("romance reloaded")
 		}
 	} else if err == nil {
-		err = run(*data, *lib, *listen, *socket)
+		err = run(*data, *lib, *addr, *socket, *app)
 		if errors.Is(err, errReload) {
 			err = syscall.Exec(exe, os.Args, os.Environ()) // returns only on failure
 		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "romance:", err)
+		if *app && !*reload {
+			showError(err.Error())
+		}
 		os.Exit(1)
 	}
 }
 
-func run(data, lib, listen, socket string) error {
+func run(data, lib, addr, socket string, app bool) error {
 	cfg, err := config.Load(data, lib)
 	if err != nil {
 		return err
 	}
-	if listen != "" {
-		cfg.Listen = listen
+	if addr != "" {
+		cfg.Listen = addr
+	}
+	ln, err := listen(cfg, app)
+	if err == errOpened {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	defer ln.Close()
+	if app {
+		logToFile(cfg.DataDir)
 	}
 	for _, w := range cfg.Warnings {
 		log.Print("warning: ", w)
@@ -67,17 +81,21 @@ func run(data, lib, listen, socket string) error {
 	l := library.New(cfg, st)
 	j := jobs.New()
 	s := &web.Server{Cfg: cfg, St: st, Lib: l, Jobs: j, Scrape: scrape.New(cfg, st, l.Abs), Export: &export.Exporter{Cfg: cfg, St: st, Abs: l.Abs}}
-	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	quit := make(chan struct{}, 1)
+	if app {
+		s.Quit = func() {
+			select {
+			case quit <- struct{}{}:
+			default: // already asked
+			}
+		}
+	}
+	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	failed := make(chan error, 1)
-	go func() { failed <- srv.ListenAndServe() }()
-	select {
-	case err := <-failed: // e.g. the port is taken; don't touch anything else
-		return err
-	case <-time.After(100 * time.Millisecond):
-	}
+	go func() { failed <- srv.Serve(ln) }()
 	var reload <-chan struct{} // never ready without -socket
 	if socket != "" {
 		l, c, err := listenReload(socket)
@@ -94,6 +112,12 @@ func run(data, lib, listen, socket string) error {
 		}
 	}
 	s.Scrape.Resume(j)
+	if app {
+		if err := openWindow(appURL(ln.Addr().String())); err != nil {
+			log.Print(err)
+			go showError(err.Error())
+		}
+	}
 
 	var result error
 	select {
@@ -102,6 +126,7 @@ func run(data, lib, listen, socket string) error {
 			return err
 		}
 	case <-ctx.Done():
+	case <-quit:
 	case <-reload:
 		result = errReload
 	}
