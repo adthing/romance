@@ -10,6 +10,8 @@ LDFLAGS := -X romance/internal/version.Version=$(V)
 RELEASE := -trimpath -ldflags "-s -w $(LDFLAGS)"
 # macOS only accepts numbers: 0.1.0-rc.1 becomes 0.1.0, and dev 0.0.0
 MAC_VERSION := $(if $(filter dev,$(V)),0.0.0,$(firstword $(subst -, ,$(V))))
+# Every package must include these.
+LICENCES := LICENSE THIRD-PARTY.txt
 
 .DEFAULT_GOAL := build
 .PHONY: app-windows app-mac install-linux package-linux package-windows package-mac build run reload test test-short check fmt sdcard clean help
@@ -28,7 +30,8 @@ app-windows: ## Build dist/romance.exe, a desktop app
 
 app-mac: ## Build dist/romance.app (MAC_ARCH=amd64 for Intel)
 	rm -rf dist/romance.app
-	mkdir -p dist/romance.app/Contents/MacOS
+	mkdir -p dist/romance.app/Contents/MacOS dist/romance.app/Contents/Resources
+	cp $(LICENCES) dist/romance.app/Contents/Resources/
 	CGO_ENABLED=0 GOOS=darwin GOARCH=$(MAC_ARCH) go build -ldflags "$(LDFLAGS)" -o dist/romance.app/Contents/MacOS/romance .
 	install -m 755 packaging/launch-mac.sh dist/romance.app/Contents/MacOS/launch
 	sed 's|@VERSION@|$(MAC_VERSION)|' packaging/Info.plist > dist/romance.app/Contents/Info.plist
@@ -43,7 +46,7 @@ package-linux: ## Package romance for Linux (amd64 and arm64)
 		dir=dist/package/linux-$$arch; rm -rf $$dir; mkdir -p $$dir/romance; \
 		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build $(RELEASE) -o $$dir/romance/romance .; \
 		install -m 755 packaging/install.sh $$dir/romance/; \
-		install -m 644 internal/web/static/icon.svg packaging/romance.desktop $$dir/romance/; \
+		install -m 644 internal/web/static/icon.svg packaging/romance.desktop $(LICENCES) $$dir/romance/; \
 		tar -C $$dir --owner=0 --group=0 -czf dist/release/romance-$(V)-linux-$$arch.tar.gz romance; \
 	done
 
@@ -53,7 +56,7 @@ package-windows: ## Package romance for Windows (amd64 and arm64)
 		dir=dist/package/windows-$$arch; rm -rf $$dir; mkdir -p $$dir; \
 		CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build -trimpath -ldflags "-s -w -H windowsgui $(LDFLAGS)" -o $$dir/romance.exe .; \
 		rm -f dist/release/romance-$(V)-windows-$$arch.zip; \
-		zip -qj dist/release/romance-$(V)-windows-$$arch.zip $$dir/romance.exe; \
+		zip -qj dist/release/romance-$(V)-windows-$$arch.zip $$dir/romance.exe $(LICENCES); \
 	done
 
 package-mac: app-mac ## Package romance for every Mac (needs a Mac)

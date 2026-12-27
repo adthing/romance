@@ -77,3 +77,8 @@ romance builds on the work of others. Thank you to:
 
 [Resources](docs/resources.md) lists what each one was used for. romance isn't affiliated
 with any of them.
+
+## Licence
+
+romance is free software under the [GNU Affero General Public License v3](LICENSE). It
+includes the work of others, listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).

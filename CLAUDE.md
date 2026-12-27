@@ -1,8 +1,7 @@
 # Working on romance
 
 romance is a single-user ROM manager: one Go binary with a server-rendered web
-UI. `README.md` introduces it to users, `docs` has the details, and `init.md` holds the
-original goals.
+UI. `README.md` introduces it to users, and `docs` has the details.
 
 ## Commands
 
@@ -41,6 +40,7 @@ original goals.
 - `reload.go`: the socket behind `make reload`
 - `.github/workflows`: `ci.yml` tests and packages; `release.yml` runs it for a `v*` tag, then
   publishes. How to release is in `docs/development.md`
+- `THIRD-PARTY.txt`: notices that packages must include. Update it when a dependency changes
 - `internal/version`: the version, set by the Makefile
 - `internal/systems`: consoles, folder names and scraper IDs
 - `internal/config`: `config.toml`
