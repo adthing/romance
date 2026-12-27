@@ -3,6 +3,7 @@ package scrape
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -24,13 +25,15 @@ type screenScraper struct {
 	key atomic.Pointer[config.ScreenScraper]
 	api string
 	c   *client
+
+	files *http.Client // manuals are too big for the usual time limit
 }
 
 // Files up to this size are identified by hash, bigger ones by name and size.
 const hashLimit = 64 << 20
 
 func newScreenScraper(k config.ScreenScraper) *screenScraper {
-	s := &screenScraper{api: "https://api.screenscraper.fr/api2/", c: newClient(1200 * time.Millisecond)}
+	s := &screenScraper{api: "https://api.screenscraper.fr/api2/", c: newClient(1200 * time.Millisecond), files: &http.Client{Timeout: 10 * time.Minute}}
 	s.key.Store(&k)
 	return s
 }
@@ -221,7 +224,7 @@ func (s *screenScraper) Search(ctx context.Context, q Query) (Result, error) {
 			if q.Text == "" && len(cs) > 0 {
 				sure := byHash || romname.Normalize(cs[0].Title) == romname.Normalize(q.Game.Base())
 				regions := romname.Regions(q.Game.Base())
-				for _, k := range append([]string{store.MetaKind}, store.ArtKinds...) {
+				for _, k := range append([]string{store.MetaKind, store.Manual}, store.ArtKinds...) {
 					i := slices.IndexFunc(cs, func(c store.Candidate) bool { return c.Kind == k })
 					if i < 0 || !sure {
 						continue
@@ -259,7 +262,7 @@ func pick(ts []ssText, want ...string) string {
 	return ""
 }
 
-var ssKinds = map[string]string{"box-2D": store.BoxArt, "ss": store.Screenshot, "sstitle": store.TitleShot, "wheel": store.Logo, "wheel-hd": store.Logo}
+var ssKinds = map[string]string{"box-2D": store.BoxArt, "ss": store.Screenshot, "sstitle": store.TitleShot, "wheel": store.Logo, "wheel-hd": store.Logo, "manuel": store.Manual}
 
 func (s *screenScraper) candidates(g ssGame, rom string) []store.Candidate {
 	regions := append(romname.Regions(rom), "wor", "us", "eu", "ss", "jp")
@@ -302,7 +305,7 @@ func (s *screenScraper) candidates(g ssGame, rom string) []store.Candidate {
 	return out
 }
 
-// stripKeys removes the credentials ScreenScraper puts in its image links, so
+// stripKeys removes the credentials ScreenScraper puts in its links, so
 // that they are never saved.
 func stripKeys(raw string) string {
 	u, err := url.Parse(raw)
@@ -318,20 +321,33 @@ func stripKeys(raw string) string {
 }
 
 func (s *screenScraper) Image(ctx context.Context, c store.Candidate) ([]byte, error) {
+	return s.media(ctx, s.c.http, c, artwork.MaxBytes)
+}
+
+func (s *screenScraper) Manual(ctx context.Context, c store.Candidate) ([]byte, error) {
+	b, err := s.media(ctx, s.files, c, artwork.MaxManual)
+	// A missing manual or a used-up quota can look like a success.
+	if err == nil && artwork.CheckPDF(b) != nil {
+		err = errors.New("ScreenScraper didn't send a PDF. The manual may be gone, or your quota used up")
+	}
+	return b, err
+}
+
+func (s *screenScraper) media(ctx context.Context, h *http.Client, c store.Candidate, limit int64) ([]byte, error) {
 	u, err := url.Parse(c.URL)
 	if err != nil {
-		return nil, fmt.Errorf("bad image address")
+		return nil, fmt.Errorf("bad address")
 	}
 	home, _ := url.Parse(s.api)
 	// Only send the credentials to ScreenScraper itself, and encrypted.
 	if h := u.Hostname(); h != home.Hostname() && h != "screenscraper.fr" && !strings.HasSuffix(h, ".screenscraper.fr") {
-		return nil, fmt.Errorf("unexpected image address")
+		return nil, fmt.Errorf("unexpected address")
 	}
 	u.Scheme = home.Scheme
 	v := u.Query()
 	s.sign(v)
 	u.RawQuery = v.Encode()
-	code, b, err := s.c.get(ctx, u.String(), artwork.MaxBytes)
+	code, b, err := s.c.getWith(ctx, h, u.String(), limit)
 	if err != nil {
 		return nil, err
 	}

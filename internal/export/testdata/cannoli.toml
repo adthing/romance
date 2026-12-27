@@ -2,6 +2,7 @@ name = "Cannoli"
 roms = "Roms"
 art = "Art/{system}/{name}"
 art_format = "png"
+manual = "Guides/{system}/{launch}/Manual"
 gone = "leave"
 
 [systems]

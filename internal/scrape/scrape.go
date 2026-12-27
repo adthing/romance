@@ -73,6 +73,22 @@ type Scraper interface {
 	Image(context.Context, store.Candidate) ([]byte, error)
 }
 
+// manualSource is a source that also finds manuals.
+type manualSource interface {
+	// Manual downloads a candidate's PDF.
+	Manual(context.Context, store.Candidate) ([]byte, error)
+}
+
+// Manuals returns the source that finds manuals.
+func (m *Manager) Manuals() Scraper {
+	for _, s := range m.scrapers {
+		if _, ok := s.(manualSource); ok {
+			return s
+		}
+	}
+	return nil
+}
+
 // ErrStop marks an error that makes further requests pointless for now, such
 // as a used-up quota or a rejected key.
 var ErrStop = errors.New("source unavailable")
@@ -193,8 +209,13 @@ func (m *Manager) query(g *store.Game, text string) Query {
 }
 
 // Run asks one source about one game and stores what it finds. It reports
-// whether anything new was found.
+// whether anything new was found. Manuals are listed, but not downloaded.
 func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int, error) {
+	return m.run(ctx, s, gameID, text, false)
+}
+
+// run is Run, and can also download and choose a manual if one is certain.
+func (m *Manager) run(ctx context.Context, s Scraper, gameID, text string, manuals bool) (int, error) {
 	g, ok := m.st.Game(gameID)
 	if !ok {
 		return 0, store.ErrNotFound
@@ -208,7 +229,7 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 	auto := map[string]string{}
 	var failed error
 	for _, kind := range res.Confident {
-		if _, chosen := g.Selected[kind]; chosen {
+		if _, chosen := g.Selected[kind]; chosen || kind == store.Manual && !manuals {
 			continue
 		}
 		i := slices.IndexFunc(res.Candidates, func(c store.Candidate) bool { return c.Kind == kind })
@@ -216,7 +237,9 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 			continue
 		}
 		c := &res.Candidates[i]
-		if kind != store.MetaKind {
+		if old := g.Candidate(c.ID); old != nil && m.onDisk(*old) {
+			c.File = old.File
+		} else if kind != store.MetaKind {
 			if c.File, err = m.download(ctx, s, gameID, *c); err != nil {
 				if ctx.Err() != nil {
 					return 0, ctx.Err()
@@ -232,7 +255,8 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 		for _, c := range res.Candidates {
 			if g.AddCandidate(c) {
 				added++
-				if auto[c.Kind] != c.ID {
+				// Manuals nobody asked for are no reason to look at the game.
+				if auto[c.Kind] != c.ID && (c.Kind != store.Manual || manuals) {
 					g.Review = true
 				}
 			} else if c.File != "" {
@@ -243,6 +267,9 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 			if _, chosen := g.Selected[kind]; !chosen {
 				g.Select(kind, id)
 			}
+		}
+		if _, chosen := g.Selected[store.Manual]; manuals && !chosen && slices.ContainsFunc(res.Candidates, func(c store.Candidate) bool { return c.Kind == store.Manual }) {
+			g.Review = true // perhaps listed before, when manuals weren't wanted
 		}
 		if i := res.Identity; i != nil {
 			i.Key = q.key
@@ -257,7 +284,7 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 			if g.Lookups == nil {
 				g.Lookups = map[string]store.Lookup{}
 			}
-			g.Lookups[s.ID()] = store.Lookup{At: time.Now().UTC(), Found: len(res.Candidates) > 0 || res.Identity != nil}
+			g.Lookups[s.ID()] = store.Lookup{At: time.Now().UTC(), Found: len(res.Candidates) > 0 || res.Identity != nil, Manuals: manuals}
 		}
 		return nil
 	})
@@ -265,14 +292,30 @@ func (m *Manager) Run(ctx context.Context, s Scraper, gameID, text string) (int,
 }
 
 func (m *Manager) download(ctx context.Context, s Scraper, gameID string, c store.Candidate) (string, error) {
-	b, err := s.Image(ctx, c)
+	get := s.Image
+	if c.Kind == store.Manual {
+		ms, ok := s.(manualSource)
+		if !ok {
+			return "", errors.New("this source has no manuals")
+		}
+		get = ms.Manual
+	}
+	b, err := get(ctx, c)
 	if err != nil {
 		return "", err
 	}
-	return artwork.Save(m.st.ArtDir(), gameID, c.ID, b)
+	return artwork.Save(m.st.ArtDir(), gameID, c.Kind, c.ID, b)
 }
 
-// Ensure downloads a candidate's image if it isn't on disk yet.
+func (m *Manager) onDisk(c store.Candidate) bool {
+	if c.File == "" {
+		return false
+	}
+	_, err := os.Stat(m.ArtPath(c))
+	return err == nil
+}
+
+// Ensure downloads a candidate's image or manual if it isn't on disk yet.
 func (m *Manager) Ensure(ctx context.Context, gameID, candidateID string) (store.Candidate, error) {
 	g, ok := m.st.Game(gameID)
 	if !ok {
@@ -285,14 +328,12 @@ func (m *Manager) Ensure(ctx context.Context, gameID, candidateID string) (store
 	if c.Kind == store.MetaKind {
 		return *c, nil
 	}
-	if c.File != "" {
-		if _, err := os.Stat(m.ArtPath(*c)); err == nil {
-			return *c, nil
-		}
+	if m.onDisk(*c) {
+		return *c, nil
 	}
 	s, ok := m.Scraper(c.Source)
 	if !ok || c.URL == "" {
-		return *c, errors.New("the image file is gone from the data folder")
+		return *c, errors.New("the file is gone from the data folder")
 	}
 	file, err := m.download(ctx, s, gameID, *c)
 	if err != nil {
@@ -310,16 +351,16 @@ func (m *Manager) Ensure(ctx context.Context, gameID, candidateID string) (store
 
 func (m *Manager) ArtPath(c store.Candidate) string { return m.st.ArtDir() + "/" + c.File }
 
-// Upload adds the user's own image and selects it.
+// Upload adds the user's own image or manual and selects it.
 func (m *Manager) Upload(gameID, kind, name string, b []byte) error {
-	if !slices.Contains(store.ArtKinds, kind) {
+	if kind != store.Manual && !slices.Contains(store.ArtKinds, kind) {
 		return errors.New("unknown artwork type")
 	}
 	if _, ok := m.st.Game(gameID); !ok {
 		return store.ErrNotFound
 	}
 	id := store.HashID("upload", kind, artwork.ContentID(b))
-	file, err := artwork.Save(m.st.ArtDir(), gameID, id, b)
+	file, err := artwork.Save(m.st.ArtDir(), gameID, kind, id, b)
 	if err != nil {
 		return err
 	}
@@ -387,11 +428,16 @@ func (c *client) wait(ctx context.Context) error {
 }
 
 func (c *client) do(ctx context.Context, req *http.Request, limit int64) (int, []byte, error) {
+	return c.doWith(ctx, c.http, req, limit)
+}
+
+// doWith uses another HTTP client, for its time limit, but keeps the spacing.
+func (c *client) doWith(ctx context.Context, h *http.Client, req *http.Request, limit int64) (int, []byte, error) {
 	if err := c.wait(ctx); err != nil {
 		return 0, nil, err
 	}
 	req.Header.Set("User-Agent", "romance/0.1")
-	resp, err := c.http.Do(req.WithContext(ctx))
+	resp, err := h.Do(req.WithContext(ctx))
 	if err != nil {
 		if ctx.Err() != nil {
 			return 0, nil, ctx.Err()
@@ -414,11 +460,15 @@ func (c *client) do(ctx context.Context, req *http.Request, limit int64) (int, [
 }
 
 func (c *client) get(ctx context.Context, u string, limit int64) (int, []byte, error) {
+	return c.getWith(ctx, c.http, u, limit)
+}
+
+func (c *client) getWith(ctx context.Context, h *http.Client, u string, limit int64) (int, []byte, error) {
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
 		return 0, nil, errors.New("bad address")
 	}
-	return c.do(ctx, req, limit)
+	return c.doWith(ctx, h, req, limit)
 }
 
 func decode(b []byte, v any, who string) error {

@@ -320,7 +320,7 @@ func TestBatchUsesIdentity(t *testing.T) {
 	w.m.scrapers = []Scraper{w.hasheous(t, 5, &asked), f}
 	j := jobs.New()
 	defer j.Shutdown()
-	w.m.StartBatch(j, []string{"hasheous", "fake"}, []string{"ae01"}, false)
+	w.m.StartBatch(j, []string{"hasheous", "fake"}, []string{"ae01"}, false, false)
 	for j.List()[0].Active() {
 		time.Sleep(time.Millisecond)
 	}

@@ -23,7 +23,8 @@ type Batch struct {
 	Created  time.Time `json:"created"`
 	Scrapers []string  `json:"scrapers"`
 	Games    []string  `json:"games"`
-	Refresh  bool      `json:"refresh"` // ask again even if asked recently
+	Refresh  bool      `json:"refresh"`           // ask again even if asked recently
+	Manuals  bool      `json:"manuals,omitempty"` // download manuals too
 }
 
 // recent is how long an answer, including "nothing found", is remembered.
@@ -32,7 +33,7 @@ const recent = 30 * 24 * time.Hour
 func (m *Manager) batchDir() string { return filepath.Join(m.cfg.DataDir, "batches") }
 
 // StartBatch saves and starts a batch.
-func (m *Manager) StartBatch(j *jobs.Manager, scrapers, games []string, refresh bool) error {
+func (m *Manager) StartBatch(j *jobs.Manager, scrapers, games []string, refresh, manuals bool) error {
 	if len(games) == 0 {
 		return errors.New("no games selected")
 	}
@@ -45,7 +46,10 @@ func (m *Manager) StartBatch(j *jobs.Manager, scrapers, games []string, refresh 
 	if len(ready) == 0 {
 		return errors.New("choose at least one source that is set up")
 	}
-	b := Batch{ID: store.NewID(), Created: time.Now().UTC(), Scrapers: ready, Games: games, Refresh: refresh}
+	if s := m.Manuals(); manuals && (s == nil || !slices.Contains(ready, s.ID())) {
+		return errors.New("manuals come from ScreenScraper, so tick it too")
+	}
+	b := Batch{ID: store.NewID(), Created: time.Now().UTC(), Scrapers: ready, Games: games, Refresh: refresh, Manuals: manuals}
 	if err := store.WriteJSON(filepath.Join(m.batchDir(), b.ID+".json"), b); err != nil {
 		return err
 	}
@@ -99,6 +103,14 @@ func (b Batch) skip(l store.Lookup, asked bool) bool {
 	return l.At.After(b.Created) || !b.Refresh && time.Since(l.At) < recent
 }
 
+// wantsManual reports whether to ask s again only because it may have a manual
+// that wasn't wanted the last time.
+func (b Batch) wantsManual(s Scraper, g *store.Game, l store.Lookup) bool {
+	_, has := s.(manualSource)
+	_, chosen := g.Selected[store.Manual]
+	return b.Manuals && has && l.Found && !l.Manuals && !chosen
+}
+
 func (m *Manager) runBatch(ctx context.Context, b Batch, h jobs.Handle) error {
 	stopped := map[string]bool{}
 	var found, nothing, skipped, failed, review int
@@ -122,7 +134,7 @@ func (m *Manager) runBatch(ctx context.Context, b Batch, h jobs.Handle) error {
 				g = now
 			}
 			l, had := g.Lookups[sid]
-			if b.skip(l, had) {
+			if b.skip(l, had) && !b.wantsManual(s, g, l) {
 				continue
 			}
 			asked = true
@@ -131,7 +143,7 @@ func (m *Manager) runBatch(ctx context.Context, b Batch, h jobs.Handle) error {
 					h.Progress(i, len(b.Games), what)
 				}
 			}
-			n, err := m.Run(ctx, s, id, "")
+			n, err := m.run(ctx, s, id, "", b.Manuals)
 			h.Progress(i, len(b.Games), g.Title())
 			news += n
 			if err == nil {

@@ -213,7 +213,7 @@ func TestBatchResumesAndRemembers(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
-	w.m.StartBatch(j, []string{"fake"}, ids, false)
+	w.m.StartBatch(j, []string{"fake"}, ids, false, false)
 	wait(j)
 	if files, _ := filepath.Glob(w.dir + "/batches/*.json"); len(files) != 1 {
 		t.Fatal("the batch wasn't kept")
@@ -233,19 +233,19 @@ func TestBatchResumesAndRemembers(t *testing.T) {
 	}
 	before := f.n
 	j = jobs.New()
-	w.m.StartBatch(j, []string{"fake"}, ids, false)
+	w.m.StartBatch(j, []string{"fake"}, ids, false, false)
 	wait(j)
 	if f.n != before {
 		t.Error("asked again")
 	}
-	w.m.StartBatch(j, []string{"fake"}, ids, true)
+	w.m.StartBatch(j, []string{"fake"}, ids, true, false)
 	wait(j)
 	if f.n != before+5 {
 		t.Error("refresh didn't ask again")
 	}
 	f.err = stopf("quota")
 	n := f.n
-	w.m.StartBatch(j, []string{"fake"}, ids, true)
+	w.m.StartBatch(j, []string{"fake"}, ids, true, false)
 	if s := wait(j); s.State != jobs.Failed || f.n != n+1 {
 		t.Errorf("should stop after the quota is used up: %+v, %d calls", s, f.n-n)
 	}
@@ -402,5 +402,85 @@ func TestScreenScraperRejected(t *testing.T) {
 				t.Errorf("%q: %v", c.body, err)
 			}
 		}
+	}
+}
+
+func TestManuals(t *testing.T) {
+	w := newWorld(t, game("ee01", "gb", "Tetris (U).gb"), game("ee02", "gb", "Unknown.gb"))
+	asked, files, body := 0, 0, "%PDF-1.4 manual"
+	var base string
+	base = serve(t, func(rw http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/manual.php":
+			if r.URL.Query().Get("devpassword") != "DEVPASS" {
+				t.Error("credentials weren't sent")
+			}
+			files++
+			fmt.Fprint(rw, body)
+		case r.URL.Query().Get("romnom") == "Unknown.gb":
+			asked++
+			rw.WriteHeader(404)
+		default:
+			asked++
+			media := func(region string) string {
+				return fmt.Sprintf(`{"type":"manuel","region":%q,"url":"%smanual.php?devid=DEV&devpassword=DEVPASS&media=manuel(%s)"}`, region, base, region)
+			}
+			fmt.Fprintf(rw, `{"response":{"jeu":{"id":"77","noms":[{"region":"us","text":"Tetris"}],"medias":[%s,%s]}}}`, media("eu"), media("us"))
+		}
+	})
+	s := newScreenScraper(config.ScreenScraper{DevID: "DEV", DevPassword: "DEVPASS"})
+	s.api = base
+	fast(s.c)
+	w.m.scrapers = []Scraper{s, &fake{}}
+	batch := func(manuals bool) jobs.Status {
+		t.Helper()
+		j := jobs.New()
+		defer j.Shutdown()
+		if err := w.m.StartBatch(j, []string{"screenscraper"}, []string{"ee01", "ee02"}, false, manuals); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			if x := j.List()[0]; !x.Active() {
+				return x
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	// Without the choice, manuals are only listed.
+	batch(false)
+	g := w.get("ee01")
+	if asked != 2 || files != 0 || g.Pick(store.Manual) != nil || g.Review || len(g.Candidates) != 3 {
+		t.Fatalf("%d asked, %d files, %+v", asked, files, g)
+	}
+	// A page instead of a PDF is a problem, and is tried again next time.
+	body = "NOMEDIA"
+	if x := batch(true); len(x.Problems) != 1 || !strings.Contains(x.Problems[0], "didn't send a PDF") || w.get("ee01").Pick(store.Manual) != nil {
+		t.Fatalf("%+v", x)
+	}
+	// The recent answer didn't cover manuals, so the game is asked again. The unknown one isn't.
+	body = "%PDF-1.4 manual"
+	batch(true)
+	c := w.get("ee01").Pick(store.Manual)
+	if asked != 4 || files != 2 || c == nil || c.Region != "us" || !strings.HasSuffix(c.File, ".pdf") || strings.Contains(c.URL, "DEV") {
+		t.Fatalf("%d asked, %d files, %+v", asked, files, c)
+	}
+	batch(true)
+	if asked != 4 || files != 2 {
+		t.Error("asked again:", asked, files)
+	}
+	// A choice is kept, even if it is none.
+	w.st.UpdateGame("ee01", func(g *store.Game) error { g.Select(store.Manual, ""); return nil })
+	w.m.run(context.Background(), s, "ee01", "", true)
+	if files != 2 || w.get("ee01").Selected[store.Manual] != "" {
+		t.Error("a choice was replaced")
+	}
+	if err := w.m.StartBatch(jobs.New(), []string{"fake"}, []string{"ee01"}, false, true); err == nil {
+		t.Error("manuals need ScreenScraper")
+	}
+	if err := w.m.Upload("ee01", store.Manual, "x.pdf", pic()); err == nil {
+		t.Error("an image was accepted as a manual")
+	}
+	if err := w.m.Upload("ee01", store.BoxArt, "x.png", []byte("%PDF-1.4")); err == nil {
+		t.Error("a PDF was accepted as an image")
 	}
 }

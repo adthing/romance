@@ -28,6 +28,7 @@ type Layout struct {
 	Art       string            `toml:"art"`        // pattern without extension; empty for no artwork
 	ArtFormat string            `toml:"art_format"` // FormatPNG or FormatOriginal
 	ArtWidth  int               `toml:"art_width"`  // 0 keeps the size
+	Manual    string            `toml:"manual"`     // like Art, for PDF manuals; empty for none
 	Gone      string            `toml:"gone"`       // GoneLeave or GoneCopy
 	Systems   map[string]string `toml:"systems"`    // console ID -> folder
 }
@@ -74,7 +75,7 @@ func StartLayout(name string, esde bool) Layout {
 // tidy trims what was typed and fills in defaults.
 func (l *Layout) tidy() {
 	folder := func(s string) string { return strings.TrimSuffix(strings.TrimSpace(s), "/") }
-	l.Name, l.ROMs, l.Art = strings.TrimSpace(l.Name), folder(l.ROMs), folder(l.Art)
+	l.Name, l.ROMs, l.Art, l.Manual = strings.TrimSpace(l.Name), folder(l.ROMs), folder(l.Art), folder(l.Manual)
 	if l.ArtFormat == "" {
 		l.ArtFormat = FormatPNG
 	}
@@ -122,21 +123,24 @@ func (l *Layout) check() error {
 			return bad("roms", "%s", why)
 		}
 	}
-	if l.Art != "" {
-		for _, v := range variable.FindAllString(l.Art, -1) {
-			if !slices.Contains([]string{"{system}", "{subfolder}", "{name}", "{file}"}, v) {
-				return bad("art", "%s isn't known. Use {system}, {subfolder}, {name} or {file}", v)
+	for _, f := range []struct{ field, pattern, what string }{{"art", l.Art, "picture"}, {"manual", l.Manual, "manual"}} {
+		if f.pattern == "" {
+			continue
+		}
+		for _, v := range variable.FindAllString(f.pattern, -1) {
+			if !slices.Contains([]string{"{system}", "{subfolder}", "{name}", "{file}", "{launch}"}, v) {
+				return bad(f.field, "%s isn't known. Use {system}, {subfolder}, {name}, {file} or {launch}", v)
 			}
 		}
-		sample := variable.ReplaceAllString(l.Art, "x")
+		sample := variable.ReplaceAllString(f.pattern, "x")
 		if strings.ContainsAny(sample, "{}") {
-			return bad("art", "a { or } has no partner")
+			return bad(f.field, "a { or } has no partner")
 		}
 		if why := badFolder(sample); why != "" {
-			return bad("art", "%s", why)
+			return bad(f.field, "%s", why)
 		}
-		if !strings.Contains(l.Art, "{name}") && !strings.Contains(l.Art, "{file}") {
-			return bad("art", "add {name} or {file}, or every game would use the same picture")
+		if !strings.Contains(f.pattern, "{name}") && !strings.Contains(f.pattern, "{file}") && !strings.Contains(f.pattern, "{launch}") {
+			return bad(f.field, "add {name}, {file} or {launch}, or every game would use the same %s", f.what)
 		}
 	}
 	if l.ArtFormat != FormatPNG && l.ArtFormat != FormatOriginal {
@@ -331,10 +335,11 @@ func (p Preset) File() string {
 	return f
 }
 
-// artPath fills in a layout's artwork pattern.
-func (l *Layout) artPath(g *store.Game, folder, ext string) string {
-	r := strings.NewReplacer("{system}", folder, "{subfolder}", subfolder(g), "{name}", g.Base(), "{file}", path.Base(g.Path))
-	return path.Join(r.Replace(l.Art) + ext)
+// fill completes a layout's artwork or manual pattern.
+func fill(pattern string, g *store.Game, folder, ext string) string {
+	r := strings.NewReplacer("{system}", folder, "{subfolder}", subfolder(g), "{name}", g.Base(), "{file}", path.Base(g.Path),
+		"{launch}", strings.TrimSuffix(path.Base(g.Launch), path.Ext(g.Launch)))
+	return path.Join(r.Replace(pattern) + ext)
 }
 
 func (p Preset) artExt(a *store.Candidate) string {

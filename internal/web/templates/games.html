@@ -82,4 +82,5 @@
 <p>Finds artwork and details, such as descriptions and genres. What you already chose is kept.</p>
 {{template "scrapers" .Scrapers}}
 <p><label><input type="checkbox" name="refresh" value="1"> Ask again even if asked in the last 30 days</label></p>
+{{with manualSource}}{{$why := .Ready}}<p><label {{if $why}}class="disabled" title="{{$why}}"{{end}}><input type="checkbox" name="manuals" value="1" {{if $why}}disabled{{end}}> Also download manuals <small>{{if $why}}{{.Name}} isn't configured{{else}}large PDFs from {{.Name}}{{end}}</small></label></p>{{end}}
 {{end}}

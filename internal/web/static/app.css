@@ -74,7 +74,7 @@ button:hover, .button:hover { border-color: var(--accent); }
 [aria-invalid] { border: 2px solid var(--stop); }
 .field-error { color: var(--stop); font-weight: 600; }
 /* Some frontends take every kind of artwork, so there is nothing to choose. */
-form:has(option[data-all-art]:checked) .art-kind { display: none; }
+form:has(option[data-all-art]:checked) .art-kind, form:not(:has(option[data-manuals]:checked)) .manuals { display: none; }
 textarea { width: 100%; line-height: 1.5; resize: vertical; }
 .field.wide { max-width: 75ch; }
 .apart { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -168,6 +168,7 @@ h2 .tags { font-size: .9em; }
 .confirm { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: center; margin-bottom: .75rem; }
 .rows { margin-bottom: 1rem; }
 .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.manual-list li > :first-child { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .rows a:not(.button) { text-decoration: none; }
 .rows a:not(.button) strong { text-decoration: underline; text-underline-offset: .2em; }
 .set-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; color: inherit; text-decoration: none; }

@@ -400,3 +400,65 @@ func TestNamesAndTimes(t *testing.T) {
 		}
 	}
 }
+
+// manuals chooses a manual for every game and includes them on the device.
+func (e *env) manuals() {
+	e.t.Helper()
+	for _, g := range e.st.Games() {
+		if err := e.sc.Upload(g.ID, store.Manual, "m.pdf", []byte("%PDF-1.4 "+g.Base())); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	e.include(true)
+}
+
+func (e *env) include(manuals bool) {
+	e.st.UpdateDevice(e.dev, func(d *store.Device) error { d.Manuals = manuals; return nil })
+}
+
+func TestManuals(t *testing.T) {
+	const dir = "ES-DE/downloaded_media/"
+	e := setup(t, "esde", "gb", "psx")
+	e.export()
+	without := tree(t, e.card)
+	e.manuals()
+	e.export()
+	e.wantTree(append(slices.Clone(without), dir+"gb/manuals/Tetris (World).pdf", dir+"gb/manuals/Hacks/Mario.pdf", dir+"psx/manuals/Gran Turismo.pdf")...)
+	if got := e.read(dir + "gb/manuals/Hacks/Mario.pdf"); got != "%PDF-1.4 Mario" {
+		t.Error(got)
+	}
+	if p := e.plan(); p.Changes() != 0 {
+		t.Fatalf("not stable: %+v", p.Ops)
+	}
+	// Leaving them out removes only what is unchanged.
+	put(t, e.card+"/"+dir+"gb/manuals/Tetris (World).pdf", "my own notes")
+	e.include(false)
+	e.export()
+	e.wantTree(append(slices.Clone(without), dir+"gb/manuals/Tetris (World).pdf")...)
+}
+
+func TestManualsNeedAPlace(t *testing.T) {
+	for _, preset := range []string{"nextui", "minui"} {
+		e := setup(t, preset, "gb")
+		e.export()
+		without := tree(t, e.card)
+		e.manuals()
+		e.export()
+		e.wantTree(without...)
+	}
+}
+
+func TestCannoliManuals(t *testing.T) {
+	e := custom(t, cannoli(t), "gb", "psx")
+	e.export()
+	without := tree(t, e.card)
+	e.manuals()
+	e.export()
+	e.wantTree(append(slices.Clone(without), "Guides/GB/Tetris (World)/Manual.pdf", "Guides/GB/Mario/Manual.pdf", "Guides/PS/Gran Turismo/Manual.pdf")...)
+	// A game moved on the card takes its manual with it.
+	e.move("Roms/GB/Tetris (World).gb", "Roms/GB/Tetris.gb")
+	e.move("Guides/GB/Tetris (World)/Manual.pdf", "Guides/GB/Tetris/Manual.pdf")
+	if p := e.plan(); p.Changes() != 0 {
+		t.Fatalf("%+v", p.Ops)
+	}
+}

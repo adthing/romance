@@ -72,6 +72,18 @@ func (s *Server) imageInfo(c store.Candidate) string {
 	return fmt.Sprintf("%d × %d, %s", w, h, size(n))
 }
 
+// fileSize is the size of a downloaded file, or "" if there is none yet.
+func (s *Server) fileSize(c store.Candidate) string {
+	if c.File == "" {
+		return ""
+	}
+	fi, err := os.Stat(s.Scrape.ArtPath(c))
+	if err != nil {
+		return ""
+	}
+	return size(fi.Size())
+}
+
 // sentence starts an error with a capital, unless it begins with our own name.
 func sentence(s string) string {
 	if s == "" || strings.HasPrefix(s, "romance") {
@@ -105,7 +117,7 @@ func gameTags(title string) string {
 
 func (s *Server) load() {
 	funcs := template.FuncMap{
-		"size": size, "plural": plural, "system": systems.Name, "short": systems.Short, "name": gameName, "tags": gameTags, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo, "setSummary": setSummary, "playersText": playersText, "ratingText": ratingText,
+		"size": size, "plural": plural, "system": systems.Name, "short": systems.Short, "name": gameName, "tags": gameTags, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo, "fileSize": s.fileSize, "manualSource": s.Scrape.Manuals, "setSummary": setSummary, "playersText": playersText, "ratingText": ratingText,
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
@@ -196,6 +208,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /bulk", s.bulk)
 	m.HandleFunc("GET /games/{id}", s.game)
 	m.HandleFunc("GET /games/{id}/image/{cand}", s.image)
+	m.HandleFunc("GET /games/{id}/manual/{cand}", s.manual)
 	m.HandleFunc("GET /games/{id}/art/{kind}", s.selectedArt)
 	m.HandleFunc("POST /games/{id}/select", s.selectCandidate)
 	m.HandleFunc("POST /games/{id}/search", s.search)
@@ -248,7 +261,11 @@ func (s *Server) Handler() http.Handler {
 
 func limit(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, 40<<20)
+		most := int64(40 << 20)
+		if strings.HasSuffix(r.URL.Path, "/upload") {
+			most = artwork.MaxManual + 1<<20 // and the rest of the form
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, most)
 		h.ServeHTTP(w, r)
 	})
 }
