@@ -42,7 +42,8 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 - `internal/config`: `config.toml`
 - `internal/romname`: what ROM names say: regions, revisions, discs, and which are versions of one game
 - `internal/store`: data types, JSON files, in-memory index, what a set contains (`rule.go`, `versions.go`)
-- `internal/library`: scanning, multi-disc games, renames, importing existing art
+- `internal/library`: scanning, multi-disc games, renames, importing existing art, finding
+  issues (`check.go`)
 - `internal/artwork`: checking, saving and converting images
 - `internal/scrape`: `Scraper` interface, sources, name matching, batches
 - `internal/export`: presets, users' own frontends (`layout.go`), planning (`plan.go`), copying (`apply.go`), card
@@ -114,6 +115,10 @@ card blocks. Follow these rules when you add or change a page.
   `internal/cleanup`, or "All romance data" leaves it behind.
 - `ErrStop` ends a source for the rest of a batch: use it for quotas and bad
   keys, not for one failed game.
+
+- Raise `checkVersion` when `contentIssues` changes, or games already checked keep their
+  old result. A check must not warn about good games: homebrew and unlicensed ones often
+  have odd headers.
 
 ## Conventions
 

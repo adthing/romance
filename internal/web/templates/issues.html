@@ -1,0 +1,25 @@
+{{define "content"}}
+{{$ignored := .Ignored}}{{$here := .Here}}
+<h1>{{if .Ignored}}Ignored issues{{else}}Issues{{end}}</h1>
+<p class="muted">{{if .Ignored}}These stay hidden until you show them again, or the file changes. <a href="/issues">Back to issues</a>{{else}}romance never changes your ROMs. Fix these yourself, then scan again.{{if .L.Ignored}} <a href="/issues?ignored=1">{{.L.Ignored}} ignored</a>{{end}}{{end}}</p>
+{{if not .Ignored}}<form class="issue-scan" method="post" action="/scan"><button>Scan library</button></form>{{end}}
+{{range .L.Groups}}<section class="issues" id="{{.ID}}">
+  <h2>{{.Title}} <span class="count">{{.Total}}</span> {{template "level" .IssueKind}}</h2>
+  <p>{{.About}} {{.Fix}}</p>
+  <ul>{{range .Issues}}<li class="panel set-row">
+    <span class="set-name"><a href="/games/{{.Game.ID}}"><strong>{{template "title" .Game.Title}}</strong></a>
+    <span>{{.Text}}{{with .Issue.Fix}} {{.}}{{end}}</span>
+    <span class="path muted">{{.File}}</span></span>
+    <span class="row-end">{{template "ignore" dict "Action" (printf "/games/%s/ignore" .Game.ID) "Key" .Key "Ignored" $ignored "Back" $here "About" .Game.Title}}</span>
+  </li>{{end}}</ul>
+  {{if gt .Total (len .Issues)}}<p><a href="{{issuesURL .ID $ignored}}">Show all {{.Total}}</a></p>{{end}}
+</section>{{end}}
+{{if .L.Notes}}<section class="issues" id="notes">
+  <h2>Not in your library <span class="count">{{len .L.Notes}}</span></h2>
+  <p>The last scan left these files and folders out.</p>
+  <ul class="rows">{{range .L.Notes}}<li><span class="issue">{{.Text}}</span>
+    {{template "ignore" dict "Action" "/issues/ignore" "Key" .Text "Ignored" $ignored "Back" $here "About" .Text}}</li>{{end}}</ul>
+</section>{{end}}
+{{if .Kind}}<p><a href="/issues{{if .Ignored}}?ignored=1{{end}}">Show every type</a></p>
+{{else if not (or .L.Groups .L.Notes)}}<p class="empty">{{if .Ignored}}Nothing is ignored.{{else if .Scanned}}No issues found.{{else}}Scan your library to look for issues.{{end}}</p>{{end}}
+{{end}}

@@ -1,6 +1,7 @@
 package library
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -14,11 +15,11 @@ import (
 
 // entry is a game found on disk, before it is matched with stored data.
 type entry struct {
-	path     string // relative to the ROM root
-	isDir    bool
-	launch   string
-	files    []store.File
-	warnings []string
+	path   string // relative to the ROM root
+	isDir  bool
+	launch string
+	files  []store.File
+	issues []store.Issue // with the names inside its .cue and .m3u files
 }
 
 var ignoredExt = map[string]bool{
@@ -245,15 +246,10 @@ func (w *walker) collect(e *entry, rel, name string, l listing, used map[string]
 	}
 	used[name] = true
 	e.files = append(e.files, l.files[name])
-	for _, ref := range references(filepath.Join(w.root, filepath.FromSlash(rel), name)) {
-		if !filepath.IsLocal(ref) {
-			e.warnings = append(e.warnings, name+" points outside its folder: "+ref)
-			continue
-		}
-		actual, warning := find(ref, l)
-		if warning != "" {
-			e.warnings = append(e.warnings, name+warning)
-		}
+	refs := references(filepath.Join(w.root, filepath.FromSlash(rel), name))
+	e.issues = append(e.issues, w.checkRefs(rel, name, refs, l, false)...)
+	for _, ref := range refs {
+		actual, _ := find(ref, l)
 		if actual == "" {
 			continue
 		}
@@ -266,17 +262,94 @@ func (w *walker) collect(e *entry, rel, name string, l listing, used map[string]
 	}
 }
 
-// find resolves a reference, noting names that differ or don't exist.
-func find(ref string, l listing) (actual, warning string) {
+// find resolves a reference to a file in a folder, whose name may differ in
+// letter case.
+func find(ref string, l listing) (actual string, exact bool) {
 	if _, ok := l.files[ref]; ok {
-		return ref, ""
+		return ref, true
 	}
 	for _, n := range l.names {
 		if strings.EqualFold(n, ref) {
-			return n, " says “" + ref + "” but the file is “" + n + "”. This fails on devices that care about letter case."
+			return n, false
 		}
 	}
-	return "", " points to a missing file: “" + ref + "”"
+	return "", false
+}
+
+// checkRefs reports what is wrong with the names inside a .cue or .m3u. Each
+// type is reported once, however many files it affects. whole says the folder
+// is a single game.
+func (w *walker) checkRefs(rel, name string, refs []string, l listing, whole bool) []store.Issue {
+	var missing, outside, differ []string
+	actual := ""
+	for _, ref := range refs {
+		if !filepath.IsLocal(filepath.FromSlash(ref)) {
+			outside = append(outside, ref)
+			continue
+		}
+		if strings.Contains(ref, "/") {
+			if _, err := os.Stat(filepath.Join(w.root, filepath.FromSlash(rel), filepath.FromSlash(ref))); err == nil {
+				continue
+			}
+		}
+		switch n, exact := find(ref, l); {
+		case n == "":
+			missing = append(missing, ref)
+		case !exact:
+			if differ == nil {
+				actual = n
+			}
+			differ = append(differ, ref)
+		}
+	}
+	more := func(l []string) string {
+		if len(l) > 1 {
+			return fmt.Sprintf(" The same goes for %d more.", len(l)-1)
+		}
+		return ""
+	}
+	p := path.Join(rel, name)
+	var out []store.Issue
+	if len(missing) > 0 {
+		i := store.Issue{Kind: "missing", File: p, Text: fmt.Sprintf("“%s” names “%s”, which isn't there.%s", name, missing[0], more(missing))}
+		if n := w.spare(rel, name, missing[0], l, whole); n != "" && len(missing) == 1 {
+			i.Fix = fmt.Sprintf("Open “%s” in a text editor and change the name to “%s”, if that is this disc.", name, n)
+		}
+		out = append(out, i)
+	}
+	if len(outside) > 0 {
+		out = append(out, store.Issue{Kind: "missing", File: p, Text: fmt.Sprintf("“%s” names a file outside its folder: “%s”.%s", name, outside[0], more(outside)),
+			Fix: "Put the file in the same folder and use only its name."})
+	}
+	if len(differ) > 0 {
+		out = append(out, store.Issue{Kind: "case", File: p, Text: fmt.Sprintf("“%s” says “%s” but the file is “%s”.%s", name, differ[0], actual, more(differ))})
+	}
+	return out
+}
+
+// spare finds the file that a wrong name probably means: the only one of its
+// type that no .cue or .m3u in the folder uses. Among other games, it must also
+// be named like the .cue.
+func (w *walker) spare(rel, name, ref string, l listing, whole bool) string {
+	used := map[string]bool{name: true}
+	for _, n := range slices.Concat(byExt(l.names, ".cue"), byExt(l.names, ".m3u")) {
+		for _, r := range references(filepath.Join(w.root, filepath.FromSlash(rel), n)) {
+			if a, _ := find(r, l); a != "" {
+				used[a] = true
+			}
+		}
+	}
+	found := ""
+	for _, n := range byExt(l.names, path.Ext(ref)) {
+		if used[n] || !whole && !strings.EqualFold(stem(n), stem(name)) {
+			continue
+		}
+		if found != "" {
+			return "" // don't guess
+		}
+		found = n
+	}
+	return found
 }
 
 // discFolder builds one game from a whole folder, including subfolders.
@@ -286,16 +359,8 @@ func (w *walker) discFolder(rel, main string, l listing) entry {
 		if ext := strings.ToLower(path.Ext(n)); w.isROM(n) {
 			e.files = append(e.files, l.files[n])
 			if ext == ".cue" || ext == ".m3u" {
-				for _, ref := range references(filepath.Join(w.root, filepath.FromSlash(rel), n)) {
-					if strings.Contains(ref, "/") {
-						if _, err := os.Stat(filepath.Join(w.root, filepath.FromSlash(rel), filepath.FromSlash(ref))); err == nil {
-							continue
-						}
-					}
-					if _, warning := find(ref, l); warning != "" {
-						e.warnings = append(e.warnings, n+warning)
-					}
-				}
+				refs := references(filepath.Join(w.root, filepath.FromSlash(rel), n))
+				e.issues = append(e.issues, w.checkRefs(rel, n, refs, l, true)...)
 			}
 		}
 	}

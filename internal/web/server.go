@@ -109,7 +109,7 @@ func (s *Server) load() {
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
-		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "exampleCard": config.ExampleCard,
+		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "worst": worst, "issuesURL": issuesURL, "exampleCard": config.ExampleCard,
 		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
 	}
 	s.pages = map[string]*template.Template{}
@@ -202,6 +202,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /games/{id}/upload", s.upload)
 	m.HandleFunc("POST /games/{id}/details", s.saveDetails)
 	m.HandleFunc("POST /games/{id}/reviewed", s.reviewed)
+	m.HandleFunc("POST /games/{id}/ignore", s.ignoreIssue)
+	m.HandleFunc("GET /issues", s.issuesPage)
+	m.HandleFunc("POST /issues/ignore", s.ignoreNote)
 	m.HandleFunc("GET /sets", s.sets)
 	m.HandleFunc("POST /sets", s.createSet)
 	m.HandleFunc("GET /sets/{id}", s.set)

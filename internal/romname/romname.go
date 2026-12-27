@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 var (
@@ -97,4 +98,23 @@ func RegionCodes(region string) []string {
 		return nil
 	}
 	return Regions("(" + region + ")")
+}
+
+var badDump = regexp.MustCompile(`\[b\d*\w?\]`)
+
+// BadDump reports whether a name says the file was copied badly.
+func BadDump(name string) bool { return badDump.MatchString(name) }
+
+// CardProblem explains why FAT, which memory cards use, can't store a file or
+// folder name. It is empty if there is no problem.
+func CardProblem(name string) string {
+	switch {
+	case strings.ContainsAny(name, `<>:"\|?*`) || strings.ContainsFunc(name, unicode.IsControl):
+		return "the name has a character FAT can't store"
+	case strings.HasSuffix(name, ".") || strings.HasSuffix(name, " "):
+		return "FAT can't store names ending in a dot or space"
+	case len(name) > 255:
+		return "the name is too long"
+	}
+	return ""
 }

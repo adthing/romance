@@ -28,7 +28,7 @@
         </details>
         <button form="search">Search</button>
       </div>
-      <div class="list-info"><span class="muted">{{plural .Matches "game" "games"}}</span> <a href="/covers?system={{.Filter.System}}">Compare covers</a></div>
+      <div class="list-info"><span class="muted">{{plural .Matches "game" "games"}}</span> <a href="/covers?system={{.Filter.System}}">Compare covers</a>{{if .IssueCount}} <a href="/issues">{{plural .IssueCount "issue" "issues"}}</a>{{end}}</div>
       {{if and .Games (ne .Filter.Show "missing")}}
       <div class="tickbar">
         <strong class="ticked" role="status">Ticked games</strong>
@@ -57,7 +57,7 @@
     {{if eq .Filter.Show "missing"}}<p class="notice">The last scan didn't find these files. Your choices are kept, and come back with the file. If a whole drive is missing, connect it and scan again. If they are gone for good, you can <a href="/settings/delete/missing">delete what romance kept</a>.</p>{{end}}
     <ul class="grid">
     {{range .Games}}<li class="card">
-      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="cover-tags">{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}{{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}</span><span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>
+      <a href="/games/{{.ID}}">{{template "cover" .}}<span class="cover-tags">{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}{{with worst (index $.Issues .ID)}}<span class="tag {{if eq .Kind.Level 0}}tag-stop{{else}}tag-warn{{end}}" title="{{.Text}}">{{.Kind.Tag}}</span>{{end}}</span><span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>
       <span class="card-meta">{{if ne $.Filter.Show "missing"}}<label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label>{{end}} <span class="card-info">{{if not $.Filter.System}}<span title="{{system .System}}">{{short .System}}</span> {{end}}{{if eq $.Filter.Show "versions"}}<span class="tags" title="{{.Base}}">{{tags .Base}}</span>{{else}}<span class="tags" title="{{tags .Title}}">{{tags .Title}}</span>{{end}}</span></span>
     </li>
     {{end}}</ul>
