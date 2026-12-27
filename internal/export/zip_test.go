@@ -81,9 +81,7 @@ func TestZipMatchesCard(t *testing.T) {
 			}
 			slices.Sort(names)
 			e.wantTree(names...)
-			if snapshot(t, e.lib) != before {
-				t.Error("the library was modified")
-			}
+			wantUnmodified(t, e.lib, before)
 
 			// The card is as it was, and can be used again.
 			e.asZip(false)

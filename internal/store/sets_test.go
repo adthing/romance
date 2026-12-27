@@ -6,7 +6,8 @@ import (
 	"testing"
 )
 
-// library makes games from "system/name" paths. The ID is the name.
+// library makes games from "system/name" paths. The ID is the name. Its first two characters
+// name a folder, so the second can't be a space: Windows drops it.
 func library(t *testing.T, paths ...string) *Store {
 	t.Helper()
 	s, err := Open(t.TempDir())
@@ -73,34 +74,34 @@ func TestVersions(t *testing.T) {
 }
 
 func TestOneVersion(t *testing.T) {
-	s := library(t, "snes/A (USA)", "snes/A (Europe)", "snes/A (Japan)", "snes/B (Japan)", "snes/C1")
+	s := library(t, "snes/Ape (USA)", "snes/Ape (Europe)", "snes/Ape (Japan)", "snes/Bat (Japan)", "snes/C1")
 	c, _ := s.UpdateSet("", func(c *Set) error { c.Name, c.Systems, c.Version = "S", []string{"snes"}, "us"; return nil })
 	put := func(id string, in bool) {
 		g, _ := s.Game(id)
 		v := s.Versions()[id]
 		s.UpdateSet(c.ID, func(c *Set) error { c.Put(g, in, v); return nil })
 	}
-	s.check(t, "one of each", c.ID, "A (USA)", "B (Japan)", "C1")
-	put("A (Europe)", true)
-	s.check(t, "the user's version", c.ID, "A (Europe)", "B (Japan)", "C1")
-	put("A (Europe)", false)
-	s.check(t, "taking a game out removes every version", c.ID, "B (Japan)", "C1")
-	put("A (Japan)", true)
-	s.check(t, "putting one back", c.ID, "A (Japan)", "B (Japan)", "C1")
-	put("A (USA)", true)
-	s.check(t, "two versions, both chosen", c.ID, "A (USA)", "A (Japan)", "B (Japan)", "C1")
-	s.UpdateGame("A (USA)", func(g *Game) error { g.Missing = true; return nil })
-	s.UpdateGame("A (Japan)", func(g *Game) error { g.Missing = true; return nil })
+	s.check(t, "one of each", c.ID, "Ape (USA)", "Bat (Japan)", "C1")
+	put("Ape (Europe)", true)
+	s.check(t, "the user's version", c.ID, "Ape (Europe)", "Bat (Japan)", "C1")
+	put("Ape (Europe)", false)
+	s.check(t, "taking a game out removes every version", c.ID, "Bat (Japan)", "C1")
+	put("Ape (Japan)", true)
+	s.check(t, "putting one back", c.ID, "Ape (Japan)", "Bat (Japan)", "C1")
+	put("Ape (USA)", true)
+	s.check(t, "two versions, both chosen", c.ID, "Ape (USA)", "Ape (Japan)", "Bat (Japan)", "C1")
+	s.UpdateGame("Ape (USA)", func(g *Game) error { g.Missing = true; return nil })
+	s.UpdateGame("Ape (Japan)", func(g *Game) error { g.Missing = true; return nil })
 	s.UpdateSet(c.ID, func(c *Set) error { c.Excluded = nil; return nil })
-	s.check(t, "a missing choice doesn't hide the version that is there", c.ID, "A (Europe)", "B (Japan)", "C1")
+	s.check(t, "a missing choice doesn't hide the version that is there", c.ID, "Ape (Europe)", "Bat (Japan)", "C1")
 
 	// Someone who removed versions by hand keeps the one they left in.
-	s.UpdateGame("A (USA)", func(g *Game) error { g.Missing = false; return nil })
+	s.UpdateGame("Ape (USA)", func(g *Game) error { g.Missing = false; return nil })
 	d, _ := s.UpdateSet("", func(c *Set) error {
-		c.Name, c.Systems, c.Version, c.Excluded = "D", []string{"snes"}, "us", []string{"A (USA)"}
+		c.Name, c.Systems, c.Version, c.Excluded = "D", []string{"snes"}, "us", []string{"Ape (USA)"}
 		return nil
 	})
-	s.check(t, "excluded by hand", d.ID, "A (Europe)", "B (Japan)", "C1")
+	s.check(t, "excluded by hand", d.ID, "Ape (Europe)", "Bat (Japan)", "C1")
 }
 
 func TestRules(t *testing.T) {

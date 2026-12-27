@@ -3,6 +3,7 @@ package export
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -169,20 +170,49 @@ func TestNextUI(t *testing.T) {
 	if p := e.plan(); p.Changes() != 0 || len(p.Of(Conflict)) != 0 {
 		t.Fatalf("a second export should have nothing to do: %+v", p.Ops)
 	}
-	if snapshot(t, e.lib) != before {
-		t.Fatal("the library was modified")
-	}
+	wantUnmodified(t, e.lib, before)
 }
 
-func snapshot(t *testing.T, dir string) string {
-	var b strings.Builder
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		fi, _ := d.Info()
-		c, _ := os.ReadFile(p)
-		fmt.Fprintln(&b, p, fi.Size(), fi.ModTime(), fi.Mode(), string(c))
+// snapshot describes every file and folder in dir, one per line.
+func snapshot(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	if err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		// Not d.Info: on Windows it comes from the folder's listing, which can be out of date.
+		fi, err := os.Stat(p)
+		if err != nil {
+			return err
+		}
+		var c []byte
+		if !d.IsDir() {
+			if c, err = os.ReadFile(p); err != nil {
+				return err
+			}
+		}
+		out = append(out, fmt.Sprintf("%s %d %s %s %x", p, fi.Size(), fi.ModTime(), fi.Mode(), sha256.Sum256(c)))
 		return nil
-	})
-	return b.String()
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func wantUnmodified(t *testing.T, dir string, before []string) {
+	t.Helper()
+	after := snapshot(t, dir)
+	for _, l := range before {
+		if !slices.Contains(after, l) {
+			t.Errorf("the library was modified, before: %s", l)
+		}
+	}
+	for _, l := range after {
+		if !slices.Contains(before, l) {
+			t.Errorf("the library was modified, after: %s", l)
+		}
+	}
 }
 
 func TestMinUIResizes(t *testing.T) {
