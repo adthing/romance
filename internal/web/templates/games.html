@@ -15,12 +15,17 @@
 <div>
   <form id="search" method="get" action="/"></form>
   <form method="post" action="/bulk" class="bulk-form" data-ticks="{{.Filter.With "" ""}}">
-    <input type="hidden" name="system" value="{{.Filter.System}}"><input type="hidden" name="q" value="{{.Filter.Q}}"><input type="hidden" name="show" value="{{.Filter.Show}}"><input type="hidden" name="back" value="{{.Here}}">
+    {{range $k, $v := .Filter.Values}}<input type="hidden" name="{{$k}}" value="{{index $v 0}}">{{end}}<input type="hidden" name="back" value="{{.Here}}">
     <div class="listbar">
       <div class="toolbar" role="search">
         <input form="search" type="hidden" name="system" value="{{.Filter.System}}">
         <input form="search" type="search" name="q" value="{{.Filter.Q}}" placeholder="Search games" aria-label="Search games">
         <select form="search" name="show" aria-label="Show" data-submit>{{range .Shows}}<option value="{{index . 0}}" {{if eq (index . 0) $.Filter.Show}}selected{{end}}>{{index . 1}}</option>{{end}}</select>
+        <details class="menu" name="bulk"><summary class="button">Filter</summary>
+          <div class="panel">{{template "rule-fields" dict "Form" "search" "Rule" .Filter.Rule "Choices" .Choices}}
+            <button form="search">Show games</button>
+          </div>
+        </details>
         <button form="search">Search</button>
       </div>
       <div class="list-info"><span class="muted">{{plural .Matches "game" "games"}}</span> <a href="/covers?system={{.Filter.System}}">Compare covers</a></div>
@@ -47,15 +52,16 @@
       </details>
       {{end}}
     </div>
+    {{if .Parts}}<p class="chips filters"><span class="muted">Only</span> {{range .Parts}}<a class="button chip" href="{{$.Filter.With .Field ""}}" title="Remove this filter">{{sentence .Text}} <span aria-hidden="true">×</span><span class="sr-only">, remove</span></a> {{end}}<a href="{{.Filter.Clear}}">Clear all</a>{{if not .Filter.Show}} <a href="{{.Filter.NewSet}}">Make a set of these</a>{{end}}</p>{{end}}
     {{if .Games}}
     {{if eq .Filter.Show "missing"}}<p class="notice">The last scan didn't find these files. Your choices are kept, and come back with the file. If a whole drive is missing, connect it and scan again. If they are gone for good, you can <a href="/settings/delete/missing">delete what romance kept</a>.</p>{{end}}
     <ul class="grid">
     {{range .Games}}<li class="card">
       <a href="/games/{{.ID}}">{{template "cover" .}}<span class="cover-tags">{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}{{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}</span><span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>
-      <span class="card-meta">{{if ne $.Filter.Show "missing"}}<label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label>{{end}} <span class="card-info">{{if not $.Filter.System}}<span title="{{system .System}}">{{short .System}}</span> {{end}}<span class="tags" title="{{tags .Title}}">{{tags .Title}}</span></span></span>
+      <span class="card-meta">{{if ne $.Filter.Show "missing"}}<label class="tick"><input type="checkbox" name="game" value="{{.ID}}" aria-label="Select {{.Title}}"></label>{{end}} <span class="card-info">{{if not $.Filter.System}}<span title="{{system .System}}">{{short .System}}</span> {{end}}{{if eq $.Filter.Show "versions"}}<span class="tags" title="{{.Base}}">{{tags .Base}}</span>{{else}}<span class="tags" title="{{tags .Title}}">{{tags .Title}}</span>{{end}}</span></span>
     </li>
     {{end}}</ul>
-    {{else}}<p class="empty">{{if and .Total (eq .Filter.Show "missing") (not .Filter.Q)}}No files are missing. <a href="/">Show all games</a>{{else if .Total}}No games match. <a href="/">Clear search and filters</a>{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
+    {{else}}<p class="empty">{{if and .Total (eq .Filter.Show "missing") (not .Parts)}}No files are missing. <a href="/">Show all games</a>{{else if .Total}}No games match. <a href="/">Clear search and filters</a>{{else}}No games yet. Scan your library to start.{{end}}</p>{{end}}
   </form>
   {{template "pager" .}}
 </div>

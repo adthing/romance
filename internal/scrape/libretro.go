@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"romance/internal/artwork"
+	"romance/internal/romname"
 	"romance/internal/store"
 )
 
@@ -88,7 +89,7 @@ func (l *libretro) load(ctx context.Context, playlist string) (*libretroIndex, e
 		for folder, names := range idx.Files {
 			m := map[string][]string{}
 			for _, n := range names {
-				k := Normalize(n)
+				k := romname.Normalize(n)
 				m[k] = append(m[k], n)
 			}
 			idx.byNorm[folder] = m
@@ -184,7 +185,7 @@ func (l *libretro) Search(ctx context.Context, q Query) (Result, error) {
 			for _, n := range names {
 				r.Candidates = append(r.Candidates, store.Candidate{
 					ID: store.HashID("libretro", sys.Libretro, k.folder, n), Kind: k.kind, Source: l.ID(), Title: n,
-					Region: strings.Join(Regions(n), ", "),
+					Region: strings.Join(romname.Regions(n), ", "),
 					URL:    l.raw + url.PathEscape(repoName(sys.Libretro)) + "/master/" + k.folder + "/" + url.PathEscape(n+".png"),
 				})
 			}
@@ -206,12 +207,12 @@ func (l *libretro) match(idx *libretroIndex, folder string, q Query) (names []st
 			}
 		}
 		if len(names) == 0 {
-			names = slices.Clone(idx.byNorm[folder][Normalize(q.Text)])
+			names = slices.Clone(idx.byNorm[folder][romname.Normalize(q.Text)])
 		}
 	} else {
 		exact := libretroChars.Replace(q.Game.Base())
-		names = slices.Clone(idx.byNorm[folder][Normalize(q.Game.Base())])
-		sure = len(names) == 1 && !unusual.MatchString(names[0])
+		names = slices.Clone(idx.byNorm[folder][romname.Normalize(q.Game.Base())])
+		sure = len(names) == 1 && !romname.Unusual(names[0])
 		if i := slices.Index(names, exact); i >= 0 {
 			names[0], names[i] = names[i], names[0]
 			slices.SortStableFunc(names[1:], func(a, b string) int { return rank(exact, a) - rank(exact, b) })

@@ -40,7 +40,8 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 - `reload.go`: the socket behind `make reload`
 - `internal/systems`: consoles, folder names and scraper IDs
 - `internal/config`: `config.toml`
-- `internal/store`: data types, JSON files, in-memory index
+- `internal/romname`: what ROM names say: regions, revisions, discs, and which are versions of one game
+- `internal/store`: data types, JSON files, in-memory index, what a set contains (`rule.go`, `versions.go`)
 - `internal/library`: scanning, multi-disc games, renames, importing existing art
 - `internal/artwork`: checking, saving and converting images
 - `internal/scrape`: `Scraper` interface, sources, name matching, batches
@@ -54,6 +55,7 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 
 - **Set**: romance's list of games and whole systems, assigned to devices to
   choose what is exported.
+- **Versions**: the same game from another region, revision or dump.
 - **Collection**: NextUI's own feature, a playlist shown on the device
   (https://nextui.loveretro.games/customizing/custom-categories/). romance
   doesn't write these. Never use this word for a set.
@@ -103,6 +105,8 @@ card blocks. Follow these rules when you add or change a page.
 - Card access goes through `os.Root`, so paths can't escape the card.
 - An export applies only if its plan still has the token the user approved.
   Anything that affects the result must be part of that token.
+- Two games wrongly treated as versions means one is left off the card. Keep
+  `romname.Key` strict: discs, hacks and arcade games are never versions.
 - An unreadable or unmounted library must not look like deleted games.
 - A missing or broken frontend file (`Preset.Problem`) must stop an export, never
   look like an empty one, and never make a device form fall back to another choice.

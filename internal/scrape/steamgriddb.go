@@ -11,6 +11,7 @@ import (
 
 	"romance/internal/artwork"
 	"romance/internal/config"
+	"romance/internal/romname"
 	"romance/internal/store"
 )
 
@@ -75,7 +76,7 @@ func (s *steamGridDB) Search(ctx context.Context, q Query) (Result, error) {
 	if id != 0 {
 		games = []sgdbGame{{id, q.Game.Identity.Name}}
 	} else {
-		name := strings.NewReplacer("/", " ", `\`, " ").Replace(Clean(q.Name()))
+		name := strings.NewReplacer("/", " ", `\`, " ").Replace(romname.Clean(q.Name()))
 		if strings.Trim(name, " .") == "" {
 			return r, nil
 		}
@@ -86,7 +87,7 @@ func (s *steamGridDB) Search(ctx context.Context, q Query) (Result, error) {
 			return r, err
 		}
 		for _, g := range a.Data {
-			if len(games) < 3 && (q.Text != "" || Normalize(g.Name) == Normalize(q.Name())) {
+			if len(games) < 3 && (q.Text != "" || romname.Normalize(g.Name) == romname.Normalize(q.Name())) {
 				games = append(games, g)
 			}
 		}

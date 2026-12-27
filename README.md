@@ -100,6 +100,27 @@ downloads one list of about 110 MB on first use, then once a month if it changed
 SteamGridDB covers are only chosen for you if Hasheous recognised the game and
 nothing else had a cover.
 
+## Edit details
+
+To write a game's title, description, genre and so on yourself, open the game and choose
+**Edit details**. Your text is added as one more choice, so you can go back to any
+other. On an ES-DE card, details you changed in ES-DE itself are still kept.
+
+## Filter games
+
+**Filter**, above the game list, narrows it by genre, region, number of players and
+rating. The region comes from the ROM's name, such as "(USA)"; the rest comes from the
+details in use, so games without them don't match. **Make a set of these** turns the
+filter into a set.
+
+## Versions of a game
+
+Games on the same system are versions of each other if their names only differ by tags,
+such as "(USA)" and "(Europe) (Rev 1)", or if Hasheous recognised them as the same
+game, which also finds names that changed by region. Discs of one game, hacks and arcade
+games are never treated as versions. A game's page lists its other versions, and
+**Several versions** in the game list shows them all.
+
 ## Compare covers
 
 Scraping never replaces a cover you already have. It adds choices to the game's
@@ -110,10 +131,22 @@ cover shows its size in pixels and its file size, as do the choices on a game's 
 
 ## Export
 
-1. Make a set, from single games, whole systems, or both.
+1. Make a set, from single games, whole systems, a filter, or a mix.
 2. Add a device: the folder where its card is mounted, and its frontend. Removable
    drives that are connected are suggested.
 3. Set up the card once, preview, then export.
+
+A set can also:
+
+- take **only games that match** a filter, such as Game Boy Advance role-playing games
+  rated 80% or more. It follows your library: a game that starts or stops matching is
+  added to or removed from the card at the next export, and the preview shows it first.
+- take **one version of each game**, from the region you prefer if there is one. Otherwise
+  it takes a worldwide version, then another region. Betas and bad dumps come last, and
+  later revisions first. To use another version, add it to the set from its own page.
+
+Games you add to a set yourself are always kept. Taking a game out of a set that uses
+one version of each takes out all its versions.
 
 A set only decides which games go on a device. It isn't the same as a NextUI
 collection, which is a playlist shown on the device; romance doesn't create those.
@@ -237,6 +270,8 @@ A theme loads after the default styles.
 - More classes: `.listbar` (the bar above the games, which needs a background
   because games scroll under it), `.cover-tags`, `.card-info`, `.tags`, `.badge`,
   `.tag-new`, `.notice-new`, `.notice-warn`, `.notice-error`, `.texts`,
+  `.filters` (the filters in use above the games), `.versions` (a link to a game's versions),
+  `.edit` (the details form), `.fields` and `.rule` (short fields side by side),
   `.quit` (the Quit button in the top bar), `.set-row` (a set, device or frontend), `.folders` (a frontend's console folders).
 - The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
   `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.

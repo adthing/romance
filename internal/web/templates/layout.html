@@ -57,3 +57,25 @@
 {{range .Sets}}<label><input type="checkbox" name="set" value="{{.ID}}" {{if has $.Form.Sets .ID}}checked{{end}}> {{.Name}}</label>
 {{else}}<p class="muted">No sets yet. <a href="/sets">Create one</a> to choose what goes on this device.</p>{{end}}</fieldset>
 {{end}}
+
+{{define "rule-fields"}}{{$f := .Form}}
+<label class="field">Genre <select name="genre"{{with $f}} form="{{.}}"{{end}}><option value="">Any genre</option>{{range .Choices.Genres}}<option {{if eq . $.Rule.Genre}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label class="field">Region <select name="region"{{with $f}} form="{{.}}"{{end}}><option value="">Any region</option>{{range .Choices.Regions}}<option value="{{.Code}}" {{if eq .Code $.Rule.Region}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="field">Players <select name="players"{{with $f}} form="{{.}}"{{end}}><option value="">Any number</option>{{range .Choices.Players}}<option value="{{.}}" {{if eq . $.Rule.Players}}selected{{end}}>{{playersText .}}</option>{{end}}</select></label>
+<label class="field">Rating <select name="rating"{{with $f}} form="{{.}}"{{end}}><option value="">Any rating</option>{{range .Choices.Ratings}}<option value="{{.}}" {{if eq . $.Rule.Rating}}selected{{end}}>{{.}}% or more</option>{{end}}</select></label>
+{{end}}
+
+{{define "set-fields"}}
+<label class="field">Name <input name="name" required value="{{.Form.Name}}"{{with index $.Wrong "name"}} aria-invalid="true" aria-describedby="name-error" autofocus{{end}}>{{with index $.Wrong "name"}}<span class="field-error" id="name-error" role="alert">{{.}}</span>{{end}}</label>
+<fieldset class="choices"><legend>Whole systems, including games you add later</legend>
+{{range .Systems}}<label><input type="checkbox" name="system" value="{{.ID}}" {{if has $.Form.Systems .ID}}checked{{end}}> {{.Name}} <span class="count">{{.Count}}</span></label>
+{{end}}</fieldset>
+<fieldset class="choices rule"><legend>Only games that match <small>With no system ticked above, this looks in all of them. Games you add yourself always stay.</small></legend>
+<label class="field">Words in the name <input name="q" value="{{.Form.Only.Q}}"></label>
+{{template "rule-fields" dict "Form" "" "Rule" .Form.Only "Choices" .Choices}}
+</fieldset>
+<label class="field">Versions <select name="version"><option value="">Every version of a game</option>{{range .AllRegions}}<option value="{{.Code}}" {{if eq .Code $.Form.Version}}selected{{end}}>One of each, {{.Name}} if there is one</option>{{end}}</select>
+<small>Versions are the same game from another region or a later revision. To use a different one, add it to the set yourself.</small></label>
+{{end}}
+
+{{define "detail"}}<label class="field">{{.Label}} <input name="{{.Name}}" value="{{.Value}}"{{with .List}} list="{{.}}"{{end}}{{with .Hint}} placeholder="{{.}}"{{end}}{{if index .Wrong .Name}} aria-invalid="true" aria-describedby="{{.Name}}-error" autofocus{{end}}>{{with index .Wrong .Name}}<span class="field-error" id="{{$.Name}}-error" role="alert">{{.}}</span>{{end}}</label>{{end}}

@@ -15,6 +15,7 @@ import (
 
 	"romance/internal/artwork"
 	"romance/internal/config"
+	"romance/internal/romname"
 	"romance/internal/store"
 )
 
@@ -218,8 +219,8 @@ func (s *screenScraper) Search(ctx context.Context, q Query) (Result, error) {
 			byHash := md5 != "" && strings.EqualFold(string(g.ROM.MD5), md5)
 			cs := s.candidates(g, q.Game.Base())
 			if q.Text == "" && len(cs) > 0 {
-				sure := byHash || Normalize(cs[0].Title) == Normalize(q.Game.Base())
-				regions := Regions(q.Game.Base())
+				sure := byHash || romname.Normalize(cs[0].Title) == romname.Normalize(q.Game.Base())
+				regions := romname.Regions(q.Game.Base())
 				for _, k := range append([]string{store.MetaKind}, store.ArtKinds...) {
 					i := slices.IndexFunc(cs, func(c store.Candidate) bool { return c.Kind == k })
 					if i < 0 || !sure {
@@ -261,7 +262,7 @@ func pick(ts []ssText, want ...string) string {
 var ssKinds = map[string]string{"box-2D": store.BoxArt, "ss": store.Screenshot, "sstitle": store.TitleShot, "wheel": store.Logo, "wheel-hd": store.Logo}
 
 func (s *screenScraper) candidates(g ssGame, rom string) []store.Candidate {
-	regions := append(Regions(rom), "wor", "us", "eu", "ss", "jp")
+	regions := append(romname.Regions(rom), "wor", "us", "eu", "ss", "jp")
 	title := pick(g.Names, regions...)
 	m := &store.Meta{Title: title, Description: pick(g.Synopsis, "en"), Developer: string(g.Developer), Publisher: string(g.Publisher),
 		Players: string(g.Players), Released: pick(g.Dates, regions...)}

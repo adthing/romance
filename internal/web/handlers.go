@@ -19,6 +19,7 @@ import (
 	"romance/internal/export"
 	"romance/internal/jobs"
 	"romance/internal/library"
+	"romance/internal/romname"
 	"romance/internal/scrape"
 	"romance/internal/store"
 	"romance/internal/systems"
@@ -31,44 +32,60 @@ type systemCount struct {
 	Count    int
 }
 
-type filter struct{ System, Q, Show string }
+type filter struct {
+	System, Show string
+	store.Rule
+}
 
-func (f filter) values() url.Values {
+func (f filter) Values() url.Values {
 	v := url.Values{}
-	for k, x := range map[string]string{"system": f.System, "q": f.Q, "show": f.Show} {
+	for k, x := range map[string]string{"system": f.System, "show": f.Show} {
 		if x != "" {
 			v.Set(k, x)
 		}
 	}
+	addRule(v, f.Rule)
 	return v
 }
 
-// With returns the filter's address with one value changed.
+// With returns the filter's address with one value changed, or removed if x is
+// empty.
 func (f filter) With(k, x string) string {
-	switch k {
-	case "system":
-		f.System = x
-	case "show":
-		f.Show = x
-	}
-	v := f.values()
-	if k == "page" {
-		v.Set("page", x)
+	v := f.Values()
+	v.Del(k)
+	if k != "" && x != "" {
+		v.Set(k, x)
 	}
 	return "/?" + v.Encode()
 }
 
+// Clear is the address without the rule.
+func (f filter) Clear() string {
+	f.Rule = store.Rule{}
+	return f.With("", "")
+}
+
+// NewSet is the address of the form for a set that follows this filter.
+func (f filter) NewSet() string {
+	f.Show = ""
+	v := f.Values()
+	v.Set("new", "1")
+	return "/sets?" + v.Encode()
+}
+
 func readFilter(r *http.Request) filter {
-	return filter{r.FormValue("system"), strings.TrimSpace(r.FormValue("q")), r.FormValue("show")}
+	return filter{r.FormValue("system"), r.FormValue("show"), readRule(r)}
 }
 
 func (s *Server) match(f filter) []*store.Game {
 	all := s.St.Games()
-	var dups map[string][]*store.Game
-	if f.Show == "warnings" {
+	var dups, versions map[string][]*store.Game
+	switch f.Show {
+	case "warnings":
 		dups = library.Duplicates(all)
+	case "versions":
+		versions = s.St.Versions()
 	}
-	words := strings.Fields(strings.ToLower(f.Q))
 	var out []*store.Game
 	for _, g := range all {
 		if f.System != "" && g.System != f.System || g.Missing != (f.Show == "missing") {
@@ -87,14 +104,20 @@ func (s *Server) match(f filter) []*store.Game {
 			if len(g.Warnings) == 0 && dups[g.ID] == nil {
 				continue
 			}
-		}
-		if len(words) > 0 {
-			text := strings.ToLower(g.Title() + " " + g.Base())
-			if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
+		case "versions":
+			if versions[g.ID] == nil {
 				continue
 			}
 		}
-		out = append(out, g)
+		if f.Match(g) {
+			out = append(out, g)
+		}
+	}
+	if f.Show == "versions" { // keep versions together, wherever their names sort
+		slices.SortStableFunc(out, func(a, b *store.Game) int {
+			x, y := versions[a.ID][0], versions[b.ID][0]
+			return strings.Compare(strings.ToLower(x.Title())+x.ID, strings.ToLower(y.Title())+y.ID)
+		})
 	}
 	return out
 }
@@ -123,11 +146,11 @@ func (s *Server) games(w http.ResponseWriter, r *http.Request) {
 	n = min(max(n, 1), pages)
 	counts, total := s.systemCounts()
 	s.render(w, r, "games", "Games", map[string]any{
-		"Filter": f, "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total,
+		"Filter": f, "Parts": ruleParts(f.Rule), "Choices": s.choices(f.Rule), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total,
 		"Systems": counts, "Page": n, "Pages": pages, "Prev": f.With("page", fmt.Sprint(n-1)), "Next": f.With("page", fmt.Sprint(n+1)),
 		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Report": s.Lib.Report(), "Library": s.Cfg.Library,
 		"ConfigFile": s.Cfg.File, "Here": r.URL.RequestURI(), "Shows": [][2]string{
-			{"", "All games"}, {"noart", "No box art"}, {"review", "New choices"}, {"warnings", "Warnings"}, {"missing", "Missing files"}},
+			{"", "All games"}, {"noart", "No box art"}, {"review", "New choices"}, {"warnings", "Warnings"}, {"versions", "Several versions"}, {"missing", "Missing files"}},
 	})
 }
 
@@ -222,7 +245,7 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 			c.Name = name
 		}
 		for _, g := range picked {
-			putGame(c, g, true)
+			c.Put(g, true, nil)
 		}
 		return nil
 	})
@@ -231,23 +254,6 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back(w, r, to, plural(len(picked), "game is", "games are")+" in “"+c.Name+"”", nil)
-}
-
-// putGame puts a game in a set, or takes it out.
-func putGame(c *store.Set, g *store.Game, in bool) {
-	id := g.ID
-	drop := func(l []string) []string { return slices.DeleteFunc(l, func(x string) bool { return x == id }) }
-	c.Excluded = drop(c.Excluded)
-	if in {
-		if !c.Contains(g) {
-			c.Games = append(c.Games, id)
-		}
-		return
-	}
-	c.Games = drop(c.Games)
-	if slices.Contains(c.Systems, g.System) {
-		c.Excluded = append(c.Excluded, id)
-	}
 }
 
 type kindView struct {
@@ -271,7 +277,7 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 				v.Candidates = append(v.Candidates, c)
 			}
 		}
-		if v.Candidates == nil {
+		if v.Candidates == nil && k != store.MetaKind { // you can always write details
 			none = append(none, k)
 			continue
 		}
@@ -300,15 +306,30 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 	}
 	var cols []member
 	for _, c := range s.St.Sets() {
-		cols = append(cols, member{c, c.Contains(g)})
+		in := slices.ContainsFunc(s.St.GamesIn([]string{c.ID}), func(x *store.Game) bool { return x.ID == g.ID })
+		cols = append(cols, member{c, in})
+	}
+	var versions []*store.Game
+	for _, v := range s.St.Versions()[g.ID] {
+		if v.ID != g.ID {
+			versions = append(versions, v)
+		}
+	}
+	var form details
+	if c := g.Pick(store.MetaKind); c != nil {
+		form = detailsOf(c.Meta)
+	}
+	if failed(r) {
+		form = readDetails(r)
 	}
 	text := r.FormValue("text")
 	if text == "" {
-		text = scrape.Clean(g.Base())
+		text = romname.Clean(g.Base())
 	}
 	s.render(w, r, "game", g.Title(), map[string]any{
 		"Game": g, "Kinds": kinds, "Fresh": fresh, "None": none, "History": hist, "Sets": cols, "Scrapers": s.Scrape.Scrapers(),
-		"Same": library.Duplicates(s.St.Games())[g.ID], "Text": text, "ArtKinds": store.ArtKinds,
+		"Same": library.Duplicates(s.St.Games())[g.ID], "Versions": versions, "Details": form, "Failed": failed(r), "Wrong": wrong(r), "Genres": s.choices(store.Rule{}).Genres,
+		"Text": text, "ArtKinds": store.ArtKinds,
 	})
 }
 
@@ -328,7 +349,7 @@ const allRegions = "all"
 func compareCovers(g *store.Game, region string) (coverRow, bool) {
 	row := coverRow{Game: g}
 	inRegion := func(c *store.Candidate) bool {
-		return region == allRegions || slices.Contains(scrape.RegionCodes(c.Region), region)
+		return region == allRegions || slices.Contains(romname.RegionCodes(c.Region), region)
 	}
 	var found []store.Candidate
 	for i := range g.Candidates {
@@ -364,19 +385,19 @@ func (s *Server) covers(w http.ResponseWriter, r *http.Request) {
 	for _, g := range gs {
 		for _, c := range g.Candidates {
 			if c.Kind == store.BoxArt {
-				for _, code := range scrape.RegionCodes(c.Region) {
+				for _, code := range romname.RegionCodes(c.Region) {
 					has[code] = true
 				}
 			}
 		}
 	}
-	if region != allRegions && !slices.ContainsFunc(scrape.AllRegions, func(x scrape.Region) bool { return x.Code == region }) {
+	if region != allRegions && !slices.ContainsFunc(romname.AllRegions, func(x romname.Region) bool { return x.Code == region }) {
 		region = allRegions
 	}
 	// Keep the chosen region listed even when nothing was found for it.
-	regions := []scrape.Region{{Code: allRegions, Name: "All"}}
+	regions := []romname.Region{{Code: allRegions, Name: "All"}}
 	name := ""
-	for _, x := range scrape.AllRegions {
+	for _, x := range romname.AllRegions {
 		if x.Code == region {
 			name = x.Name
 		}
@@ -490,7 +511,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := text
-	if text == scrape.Clean(g.Base()) {
+	if text == romname.Clean(g.Base()) {
 		q = "" // unchanged: let sources use the ROM itself, which is more precise
 	}
 	n, asked := 0, 0
@@ -559,20 +580,30 @@ func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, _ := s.systemCounts()
 	c := &store.Set{}
-	if failed(r) {
-		c.Name, c.Systems = r.FormValue("name"), r.Form["system"]
+	open := failed(r) || r.FormValue("new") != "" // new: from the filter on the Games page
+	if open {
+		c = typedSet(r)
 	}
-	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "C": c, "Failed": failed(r), "Wrong": wrong(r)})
+	s.render(w, r, "sets", "Sets", map[string]any{"Rows": rows, "Systems": counts, "Form": c, "Open": open, "Choices": s.choices(c.Only), "AllRegions": romname.AllRegions, "Wrong": wrong(r)})
 }
+
+// typedSet reads the set form.
+func typedSet(r *http.Request) *store.Set {
+	r.ParseForm()
+	return &store.Set{Name: strings.TrimSpace(r.FormValue("name")), Systems: r.Form["system"], Only: readRule(r), Version: knownRegion(r.FormValue("version"))}
+}
+
+var setFields = append([]string{"name", "system", "version"}, ruleFields...)
 
 func fillSet(r *http.Request) func(*store.Set) error {
 	return func(c *store.Set) error {
-		c.Name = strings.TrimSpace(r.FormValue("name"))
+		f := typedSet(r)
+		c.Name, c.Only, c.Version = f.Name, f.Only, f.Version
 		if c.Name == "" {
 			return fieldError{"name", "give the set a name"}
 		}
 		c.Systems = nil
-		for _, id := range r.Form["system"] {
+		for _, id := range f.Systems {
 			if _, ok := systems.Get(id); ok {
 				c.Systems = append(c.Systems, id)
 			}
@@ -607,7 +638,7 @@ func (s *Server) createSet(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	c, err := s.saveSet(r, "")
 	if err != nil {
-		back(w, r, again("/sets", r, err, "name", "system"), "", err)
+		back(w, r, again("/sets", r, err, setFields...), "", err)
 		return
 	}
 	back(w, r, "/sets/"+c.ID, "Set created", nil)
@@ -636,9 +667,9 @@ func (s *Server) set(w http.ResponseWriter, r *http.Request) {
 	counts, _ := s.systemCounts()
 	form := c
 	if failed(r) {
-		form = &store.Set{Name: r.FormValue("name"), Systems: r.Form["system"]}
+		form = typedSet(r)
 	}
-	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Form": form, "Failed": failed(r), "Wrong": wrong(r), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
+	s.render(w, r, "set", c.Name, map[string]any{"C": c, "Form": form, "Choices": s.choices(form.Only), "AllRegions": romname.AllRegions, "Summary": setSummary(c), "Versions": s.St.Versions(), "Failed": failed(r), "Wrong": wrong(r), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Count": len(gs), "Size": total,
 		"Excluded": excluded, "Systems": counts, "Page": n, "Pages": pages, "Prev": fmt.Sprintf("?page=%d", n-1), "Next": fmt.Sprintf("?page=%d", n+1)})
 }
 
@@ -647,7 +678,7 @@ func (s *Server) updateSet(w http.ResponseWriter, r *http.Request) {
 	to := "/sets/" + r.PathValue("id")
 	_, err := s.saveSet(r, r.PathValue("id"))
 	if err != nil {
-		to = again(to, r, err, "name", "system")
+		to = again(to, r, err, setFields...)
 	}
 	back(w, r, to, "Saved", err)
 }
@@ -658,8 +689,9 @@ func (s *Server) changeSetGame(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
+	versions := s.St.Versions()[g.ID]
 	_, err := s.St.UpdateSet(r.PathValue("id"), func(c *store.Set) error {
-		putGame(c, g, r.FormValue("in") != "")
+		c.Put(g, r.FormValue("in") != "", versions)
 		return nil
 	})
 	back(w, r, r.FormValue("back"), "", err)
@@ -735,7 +767,9 @@ func wrong(r *http.Request) map[string]string {
 }
 
 // failed reports whether this page follows a form that couldn't be saved.
-func failed(r *http.Request) bool { return r.FormValue("error") != "" && r.Form.Has("name") }
+func failed(r *http.Request) bool {
+	return r.FormValue("error") != "" && (r.Form.Has("name") || r.Form.Has("title"))
+}
 
 var deviceFields = []string{"name", "path", "preset", "art_kind", "set"}
 

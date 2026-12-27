@@ -53,7 +53,7 @@ code, .path { font-family: ui-monospace, monospace; font-size: .85em; overflow-w
 .sidebar a[aria-current] { background: var(--surface); }
 .count { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 
-button, .button, input, select { font: inherit; color: inherit; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); padding: .4rem .75rem; }
+button, .button, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); padding: .4rem .75rem; }
 input[type=checkbox] { padding: 0; width: 1.05rem; height: 1.05rem; accent-color: var(--accent); vertical-align: -.15rem; }
 button, .button { cursor: pointer; text-decoration: none; display: inline-block; }
 button:hover, .button:hover { border-color: var(--accent); }
@@ -71,9 +71,16 @@ button:hover, .button:hover { border-color: var(--accent); }
 .field-error { color: var(--stop); font-weight: 600; }
 /* Some frontends take every kind of artwork, so there is nothing to choose. */
 form:has(option[data-all-art]:checked) .art-kind { display: none; }
+textarea { width: 100%; line-height: 1.5; resize: vertical; }
+.field.wide { max-width: 75ch; }
 .apart { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .choices { border: 0; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
 .choices legend { padding: 0; margin-bottom: .3rem; }
+/* Short fields side by side. */
+.fields, .rule { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 1rem; max-width: 75ch; }
+.rule legend small { display: block; }
+.fields .field, .rule .field { min-width: 0; align-content: start; }
+.fields input, .rule input, .rule select { width: 100%; min-width: 0; }
 .disabled { color: var(--muted); }
 .field small { max-width: 60ch; }
 /* One folder name for each console. */
@@ -127,6 +134,10 @@ h2 .tags { font-size: .9em; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .chip { border-radius: 99px; padding: .15rem .75rem; }
 .chip[aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.filters { margin: 0 0 1rem; }
+.filters a:not(.chip) { margin-left: .4rem; }
+.edit { margin-top: .75rem; }
+.versions { font-size: .8rem; }
 .picker { margin-bottom: 1.75rem; }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; }
 .option, .texts li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; font-size: .85rem; }
@@ -226,6 +237,8 @@ progress::-webkit-progress-value { background: var(--accent); }
 
 @media (max-width: 760px) {
   .listbar { grid-template: "main main" auto "info menu" auto / 1fr auto; }
+  .listbar .toolbar input[type=search] { flex-basis: 100%; }
+  .listbar .toolbar select { flex: 1; min-width: 0; }
   .tickbar { grid-column: 1 / -1; }
   .listbar .menu { position: static; } /* menus span the row instead */
   .menu > .panel { left: .3rem; right: .3rem; top: 100%; width: auto; }

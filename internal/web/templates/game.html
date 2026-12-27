@@ -10,12 +10,15 @@
     {{if $g.Missing}}<p class="notice notice-warn">This file is no longer in your library. Your choices are kept in case it comes back.</p>{{end}}
     {{range $g.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
     {{range .Same}}<p class="notice notice-warn">Looks identical to <a href="/games/{{.ID}}">{{.Path}}</a>. Both are exported if both are selected.</p>{{end}}
-    {{with $g.Pick "meta"}}{{with .Meta}}<dl class="facts">{{with .Developer}}<div><dt>Developer</dt> <dd>{{.}}</dd></div>{{end}}{{with .Publisher}}<div><dt>Publisher</dt> <dd>{{.}}</dd></div>{{end}}{{with .Released}}<div><dt>Released</dt> <dd>{{.}}</dd></div>{{end}}{{with .Genre}}<div><dt>Genre</dt> <dd>{{.}}</dd></div>{{end}}{{with .Players}}<div><dt>Players</dt> <dd>{{.}}</dd></div>{{end}}</dl>{{end}}{{end}}
+    {{with $g.Pick "meta"}}{{with .Meta}}<dl class="facts">{{with .Developer}}<div><dt>Developer</dt> <dd>{{.}}</dd></div>{{end}}{{with .Publisher}}<div><dt>Publisher</dt> <dd>{{.}}</dd></div>{{end}}{{with .Released}}<div><dt>Released</dt> <dd>{{.}}</dd></div>{{end}}{{with .Genre}}<div><dt>Genre</dt> <dd>{{.}}</dd></div>{{end}}{{with .Players}}<div><dt>Players</dt> <dd>{{.}}</dd></div>{{end}}{{with .Percent}}<div><dt>Rating</dt> <dd>{{.}}%</dd></div>{{end}}</dl>{{end}}{{end}}
     {{if .Sets}}<div class="chips"><span class="muted">Sets</span>
     {{range .Sets}}<form method="post" action="/sets/{{.ID}}/game"><input type="hidden" name="game" value="{{$g.ID}}"><input type="hidden" name="back" value="/games/{{$g.ID}}">{{if not .In}}<input type="hidden" name="in" value="1">{{end}}<button class="chip" aria-pressed="{{.In}}">{{.Name}}</button></form>{{end}}</div>{{end}}
-    <p><a class="button" href="#find">Find more choices</a></p>
+    <p><a class="button" href="#find">Find more choices</a> <a class="button" href="#details">Edit details</a></p>
   </div>
 </div>
+
+{{if .Versions}}<section id="versions" class="picker"><h2>Other versions <small class="muted">{{len .Versions}}</small></h2>
+<ul class="rows">{{range .Versions}}<li><a href="/games/{{.ID}}"><strong>{{.Base}}</strong></a> <span class="muted">{{size .Size}}</span></li>{{end}}</ul></section>{{end}}
 
 {{if $g.Review}}<form class="notice notice-new" method="post" action="/games/{{$g.ID}}/reviewed"><span>{{if .Fresh}}{{plural .Fresh "new choice" "new choices"}} below, marked <span class="tag tag-new">New</span>{{else}}There are new choices below.{{end}}</span> <button>Keep my current choices</button></form>{{end}}
 
@@ -27,7 +30,23 @@
     {{if $g.IsNew .}}<span class="tag tag-new">New</span> {{end}}<strong>{{.Title}}</strong> <span class="muted">{{source .Source}}{{with .Meta.Released}}, {{.}}{{end}}</span>
     <p class="{{if and $k.Selected (eq .ID $k.Selected.ID)}}description{{else}}clamp{{end}}">{{.Meta.Description}}</p>
     {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}</li>
-  {{end}}</ul>
+  {{else}}<li class="muted">Nothing found yet.</li>{{end}}</ul>
+  <details class="panel edit" id="details" {{if $.Failed}}open{{end}}><summary>{{if $k.Selected}}Edit details{{else}}Write details{{end}}</summary>
+  <form method="post" action="/games/{{$g.ID}}/details">
+    <p class="muted">This adds a choice of your own. The others stay, so you can go back to them.</p>
+    {{template "detail" dict "Label" "Title" "Name" "title" "Value" $.Details.Title "Wrong" $.Wrong "Hint" $g.Base}}
+    <label class="field wide">Description <textarea name="description" rows="6" maxlength="10000"{{if index $.Wrong "description"}} aria-invalid="true" aria-describedby="description-error" autofocus{{end}}>{{"\n"}}{{$.Details.Description}}</textarea>{{with index $.Wrong "description"}}<span class="field-error" id="description-error" role="alert">{{.}}</span>{{end}}</label>
+    <div class="fields">
+    {{template "detail" dict "Label" "Developer" "Name" "developer" "Value" $.Details.Developer "Wrong" $.Wrong}}
+    {{template "detail" dict "Label" "Publisher" "Name" "publisher" "Value" $.Details.Publisher "Wrong" $.Wrong}}
+    {{template "detail" dict "Label" "Genres" "Name" "genre" "Value" $.Details.Genre "Wrong" $.Wrong "Hint" "Action, Puzzle" "List" "genres"}}
+    {{template "detail" dict "Label" "Released" "Name" "released" "Value" $.Details.Released "Wrong" $.Wrong "Hint" "1992-08-27"}}
+    {{template "detail" dict "Label" "Players" "Name" "players" "Value" $.Details.Players "Wrong" $.Wrong "Hint" "1-4"}}
+    {{template "detail" dict "Label" "Rating, from 1 to 100" "Name" "rating" "Value" $.Details.Rating "Wrong" $.Wrong "Hint" "80"}}
+    </div>
+    <datalist id="genres">{{range $.Genres}}<option value="{{.}}">{{end}}</datalist>
+    <button>Save details</button>
+  </form></details>
   {{else}}
   <ul class="options">{{range .Candidates}}<li class="option{{if and $k.Selected (eq .ID $k.Selected.ID)}} selected{{end}}">
     {{if $g.IsNew .}}<span class="tag tag-new">New</span>{{end}}<img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">

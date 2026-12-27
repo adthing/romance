@@ -44,7 +44,7 @@ h1 { font-size: 1.7rem; }
 .listbar { margin: -.6rem -.6rem .6rem; padding: .6rem; background: var(--surface); border: 3px solid; border-color: var(--raised); }
 
 /* Grey plastic buttons */
-button, .button, input, select, .primary, .danger, .chip, .tag { border-radius: 0; }
+button, .button, input, select, textarea, .primary, .danger, .chip, .tag { border-radius: 0; }
 button:not([class]), .button:not(.primary):not(.danger) { background: linear-gradient(#e4e5ea, #b4b5bd); color: #16181f; border: 3px solid; border-color: #fff #55565f #55565f #fff; }
 button:active, .button:active { border-style: inset; }
 button:hover, .button:hover { outline: 2px solid var(--accent); }

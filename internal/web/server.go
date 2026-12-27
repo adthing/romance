@@ -105,7 +105,7 @@ func gameTags(title string) string {
 
 func (s *Server) load() {
 	funcs := template.FuncMap{
-		"size": size, "plural": plural, "system": systems.Name, "short": systems.Short, "name": gameName, "tags": gameTags, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo,
+		"size": size, "plural": plural, "system": systems.Name, "short": systems.Short, "name": gameName, "tags": gameTags, "kind": store.KindName, "source": s.Scrape.SourceName, "imageInfo": s.imageInfo, "setSummary": setSummary, "playersText": playersText, "ratingText": ratingText,
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
@@ -200,6 +200,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /games/{id}/select", s.selectCandidate)
 	m.HandleFunc("POST /games/{id}/search", s.search)
 	m.HandleFunc("POST /games/{id}/upload", s.upload)
+	m.HandleFunc("POST /games/{id}/details", s.saveDetails)
 	m.HandleFunc("POST /games/{id}/reviewed", s.reviewed)
 	m.HandleFunc("GET /sets", s.sets)
 	m.HandleFunc("POST /sets", s.createSet)
