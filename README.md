@@ -13,7 +13,8 @@ You need Go 1.26.8 or newer.
     make
     ./romance -library ~/roms
 
-Then open http://127.0.0.1:8080.
+romance opens in its own window. To run only the server, for example on a NAS, add
+`-server` and open http://127.0.0.1:8080 yourself.
 
 It runs on Linux, macOS and Windows. The macOS and Windows versions haven't been
 tried on a real computer yet. To build one from Linux:
@@ -31,19 +32,19 @@ Add optional ScreenScraper, IGDB and SteamGridDB keys on the Settings page. They
 saved in `config.toml`, take effect at once, and are never shown again.
 
 There is no login. By default only your own computer can connect; set `listen`
-to open it to your network.
+to open it to your network, and use `-server` so that nobody else can quit it.
 
 ### As a desktop app
 
-romance can open in its own window, with a Quit button. Build it for the computer
-your SD cards plug into:
+To start romance without a terminal, build the app for the computer your SD cards
+plug into:
 
     make install-linux   # adds romance to your applications menu
     make app-mac         # dist/romance.app (MAC_ARCH=amd64 for an Intel Mac)
     make app-windows     # dist/romance.exe
 
-`./romance -app` does the same without installing. The Mac and Windows apps are
-untested, and aren't signed: the first time, the system may ask you to allow them.
+The Mac and Windows apps are untested, and aren't signed: the first time, the system
+may ask you to allow them.
 
 - The window needs Chrome, Chromium, Edge or Brave. Without one, romance opens in a
   tab of your default browser.
@@ -51,7 +52,7 @@ untested, and aren't signed: the first time, the system may ask you to allow the
   **Quit** stops it, and asks first if an export is running.
 - Your ROMs can be on a server: set `library` to the shared folder. Your choices are
   kept on the computer running romance. Never let two copies use one data folder.
-- The log is `romance.log` in the data folder.
+- The log is `romance.log` in the data folder. With `-server` it only goes to the terminal.
 
 ## Your ROM folder
 

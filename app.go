@@ -17,9 +17,8 @@ import (
 	"romance/internal/web"
 )
 
-// appDefault is "true" in the desktop builds made by the Makefile, so that
-// double-clicking romance opens its window. Otherwise that takes -app.
-var appDefault = "false"
+// reloadedEnv tells a romance started by a reload not to open another window.
+const reloadedEnv = "ROMANCE_RELOADED"
 
 // errOpened means romance was already running, and its window was opened.
 var errOpened = errors.New("already running")
