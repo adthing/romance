@@ -45,7 +45,6 @@ func zipToken(t *testing.T, h http.Handler, dev string) url.Values {
 
 func TestZipDownload(t *testing.T) {
 	s, h := newServer(t)
-	// "<script>x" can't be a file name on a card, so it is left out.
 	dev := zipDevice(t, s, h)
 	for _, p := range []string{dev, "/export"} {
 		if b := do(h, "GET", p, nil).Body.String(); !strings.Contains(b, "zip") || strings.Contains(b, "-1 B") || strings.Contains(b, "Set up") {
@@ -58,7 +57,11 @@ func TestZipDownload(t *testing.T) {
 		t.Fatal(w.Code, w.Header())
 	}
 	z, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
-	if err != nil || len(z.File) != 2 {
+	want := 2 // the name that can't be on a card is left out
+	if oddOnCard {
+		want = 3
+	}
+	if err != nil || len(z.File) != want {
 		t.Fatal(err, z)
 	}
 	w = do(h, "POST", dev+"/zip", url.Values{"token": {"old"}})

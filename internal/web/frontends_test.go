@@ -31,7 +31,7 @@ func TestFrontends(t *testing.T) {
 	}
 	const at = "/frontends/my-b-pad"
 	b := page(at)
-	for _, want := range []string{"My &lt;b&gt;Pad", "Roms/gb/&lt;script&gt;x.gb", "Art/gb/&lt;script&gt;x.png", `name="systems.gb" value="gb"`} {
+	for _, want := range []string{"My &lt;b&gt;Pad", "Roms/gb/" + oddHTML + ".gb", "Art/gb/" + oddHTML + ".png", `name="systems.gb" value="gb"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -179,9 +179,9 @@ func TestImportFrontend(t *testing.T) {
 func TestBuiltInFrontends(t *testing.T) {
 	_, h := newServer(t)
 	for id, want := range map[string][]string{
-		"nextui": {"Roms/Game Boy (GB)/&lt;script&gt;x.gb", "Roms/Game Boy (GB)/.media/&lt;script&gt;x.png"},
-		"minui":  {"Roms/Game Boy (GB)/.res/&lt;script&gt;x.gb.png", "300 pixels wide"},
-		"esde":   {"ROMs/gb/&lt;script&gt;x.gb", "ES-DE/downloaded_media/gb/covers/&lt;script&gt;x.jpg", "gamelist.xml"},
+		"nextui": {"Roms/Game Boy (GB)/" + oddHTML + ".gb", "Roms/Game Boy (GB)/.media/" + oddHTML + ".png"},
+		"minui":  {"Roms/Game Boy (GB)/.res/" + oddHTML + ".gb.png", "300 pixels wide"},
+		"esde":   {"ROMs/gb/" + oddHTML + ".gb", "ES-DE/downloaded_media/gb/covers/" + oddHTML + ".jpg", "gamelist.xml"},
 		"cocoon": {"tried on a real device", "Link the ES-DE folder"},
 	} {
 		b := do(h, "GET", "/frontends/built-in/"+id, nil).Body.String()

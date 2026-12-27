@@ -15,7 +15,7 @@ func TestIssuesPages(t *testing.T) {
 	lib := s.Cfg.Library
 	for p, b := range map[string]string{
 		"gb/Copy 1.gb": "same", "gb/Copy 2.gb": "same", "gb/Zero.gb": "", "Mystery/x.rom": "x",
-		"psx/Gmae/Game.cue": `FILE "Game.bin" BINARY`, "psx/Gmae/Game.bin": "disc", "psx/<b>Bad/<b>Bad.cue": `FILE "<i>.bin" BINARY`,
+		"psx/Gmae/Game.cue": `FILE "Game.bin" BINARY`, "psx/Gmae/Game.bin": "disc", "psx/Bad/Bad.cue": `FILE "<i>.bin" BINARY`,
 	} {
 		os.MkdirAll(lib+"/"+p[:strings.LastIndex(p, "/")], 0o755)
 		if err := os.WriteFile(lib+"/"+p, []byte(b), 0o644); err != nil {

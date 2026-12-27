@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -21,12 +22,24 @@ import (
 	"romance/internal/store"
 )
 
+// oddName is a game whose name must be escaped, and oddHTML is how a page shows
+// it. It can't go on a card, unless this is Windows, which can't store it at all.
+var oddName, oddHTML, oddOnCard = "<script>x", "&lt;script&gt;x", false
+
+func init() {
+	if runtime.GOOS == "windows" {
+		oddName, oddHTML, oddOnCard = "&amp;script", "&amp;amp;script", true
+	}
+}
+
 func newServer(t *testing.T) (*Server, http.Handler) {
 	t.Helper()
 	lib := t.TempDir()
 	os.MkdirAll(lib+"/gb", 0o755)
-	for _, n := range []string{"A", "B", "<script>x"} {
-		os.WriteFile(lib+"/gb/"+n+".gb", []byte(n), 0o644)
+	for _, n := range []string{"A", "B", oddName} {
+		if err := os.WriteFile(lib+"/gb/"+n+".gb", []byte(n), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cfg, err := config.Load(t.TempDir(), lib)
 	if err != nil {
@@ -78,7 +91,7 @@ func TestPages(t *testing.T) {
 		if w.Code != 200 || p != "/activity/list" && !strings.Contains(b, "</html>") {
 			t.Errorf("%s: %d\n%s", p, w.Code, b)
 		}
-		if strings.Contains(b, "<script>x") || strings.Contains(b, "SECRET") {
+		if strings.Contains(b, oddName) || strings.Contains(b, "SECRET") {
 			t.Errorf("%s leaks or doesn't escape", p)
 		}
 	}

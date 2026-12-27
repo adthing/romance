@@ -1,6 +1,7 @@
 package library
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -70,7 +71,9 @@ func TestIssues(t *testing.T) {
 	rom("snes/Any.sfc", "no header to check", "")
 	rom("psx/Lone.bin", "b", "nocue")
 	rom("psx/Packed.bin.ecm", "e", "packed")
-	rom("gb/What?.gb", gb(0, 32<<10), "name")
+	if runtime.GOOS != "windows" { // which can't store this name either
+		rom("gb/What?.gb", gb(0, 32<<10), "name")
+	}
 	for _, x := range []struct{ name, cue, files, kinds string }{
 		{"Fine", "Fine.bin", "Fine.bin", ""},
 		{"Fixable", "Old name.BIN", "Fixable.bin", "missing"},
