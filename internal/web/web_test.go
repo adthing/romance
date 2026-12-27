@@ -306,6 +306,101 @@ func TestNewChoices(t *testing.T) {
 	}
 }
 
+func TestViews(t *testing.T) {
+	s, h := newServer(t)
+	gs := s.St.Games()
+	s.St.UpdateGame(gs[0].ID, func(g *store.Game) error { g.Review = true; return nil })
+	s.St.UpdateGame(gs[1].ID, func(g *store.Game) error { g.Missing = true; return nil })
+	page := func(to string) string { return do(h, "GET", to, nil).Body.String() }
+	b := page("/?system=gb")
+	for _, want := range []string{`All games <span class="count">2<`, `New choices <span class="badge">1<`, `Missing files <span class="count">1<`, `href="/?show=review&amp;system=gb"`} {
+		if !strings.Contains(b, want) {
+			t.Errorf("missing %q in:\n%s", want, b)
+		}
+	}
+	if strings.Contains(b, "Several versions") {
+		t.Error("an empty view should be left out")
+	}
+	if !strings.Contains(b, ">Scrape 2 games<") || !strings.Contains(b, ">Scrape ticked games<") {
+		t.Error("the listed and the ticked games can both be scraped")
+	}
+	if strings.Contains(page("/?show=missing"), "scrape-all") {
+		t.Error("missing games can't be scraped")
+	}
+	if b := page("/?show=versions"); !strings.Contains(b, `aria-current="true">Several versions <span class="count">0<`) {
+		t.Error("the view in use should stay, even if empty")
+	}
+	if b := page("/?show=review"); !strings.Contains(b, `type="hidden" name="show" value="review"`) {
+		t.Error("searching should stay in the same view")
+	}
+}
+
+func TestKeepAllChoices(t *testing.T) {
+	s, h := newServer(t)
+	gs := s.St.Games()
+	set := func(g *store.Game, kind string, pick, review bool) {
+		s.St.UpdateGame(g.ID, func(g *store.Game) error {
+			for _, c := range []string{"1", "2"} {
+				g.AddCandidate(store.Candidate{ID: kind + c, Kind: kind, Source: "launchbox", Title: c})
+			}
+			if pick {
+				g.Select(kind, kind+"1")
+			}
+			g.Review = review
+			return nil
+		})
+	}
+	set(gs[0], store.BoxArt, true, true)
+	set(gs[0], store.Logo, false, true) // a logo is optional
+	set(gs[1], store.BoxArt, true, true)
+	set(gs[1], store.MetaKind, false, true)
+	set(gs[2], store.BoxArt, true, false)
+	page := func() string { return do(h, "GET", "/?show=review", nil).Body.String() }
+	if b := page(); !strings.Contains(b, "Keep current choices for 1 game<") || !strings.Contains(b, "1 game that still needs") {
+		t.Error("the list should offer to keep one game's choices:\n", b)
+	}
+	if strings.Contains(do(h, "GET", "/", nil).Body.String(), "keep-all") {
+		t.Error("only the new choices list offers this")
+	}
+	keep := func(v url.Values) string {
+		v.Set("do", "keep-all")
+		v.Set("show", "review")
+		v.Set("back", "/?show=review")
+		u, _ := url.Parse(do(h, "POST", "/bulk", v).Header().Get("Location"))
+		return u.Query().Get("ok")
+	}
+	if m := keep(url.Values{"system": {"snes"}}); !strings.Contains(m, "for 0 games.") {
+		t.Error("games outside the filter were changed:", m)
+	}
+	if m := keep(url.Values{}); m != "Kept your current choices for 1 game. 1 game still needs a cover or details chosen." {
+		t.Error(m)
+	}
+	a, _ := s.St.Game(gs[0].ID)
+	b, _ := s.St.Game(gs[1].ID)
+	c, _ := s.St.Game(gs[2].ID)
+	if a.Review || a.Selected[store.BoxArt] != "boxart1" || len(a.Candidates) != 4 || len(a.History) != 1 {
+		t.Errorf("keeping should only clear the mark: %+v", a)
+	}
+	if !b.Review || !b.Seen.IsZero() || !c.Seen.IsZero() {
+		t.Error("undecided games and games without new choices should be left alone")
+	}
+	if b := page(); strings.Contains(b, "keep-all") || !strings.Contains(b, "Open this game to choose") {
+		t.Error("only the undecided game should be left:\n", b)
+	}
+	s.St.UpdateGame(gs[1].ID, func(g *store.Game) error {
+		g.Select(store.MetaKind, "meta1")
+		g.Select(store.MetaKind, "")
+		return nil
+	})
+	if b := page(); !strings.Contains(b, "keep-all") {
+		t.Error("choosing no details is a choice")
+	}
+	keep(url.Values{})
+	if b := page(); !strings.Contains(b, "No new choices to look at") {
+		t.Error("the empty list should say so")
+	}
+}
+
 func TestBySystem(t *testing.T) {
 	ops := []export.Op{{System: "snes", GameID: "1", Game: "Z", Size: 1}, {System: "gb", GameID: "2", Game: "A", Size: 2},
 		{System: "gb", GameID: "2", Game: "A", Size: 3}, {System: "gb", GameID: "3", Game: "A", Size: 4}, {System: "gb", Size: 5}}

@@ -77,38 +77,66 @@ func readFilter(r *http.Request) filter {
 	return filter{r.FormValue("system"), r.FormValue("show"), readRule(r)}
 }
 
+// views are the lists of games you can switch between.
+var views = [][2]string{{"", "All games"}, {"review", "New choices"}, {"noart", "No box art"}, {"warnings", "With issues"},
+	{"versions", "Several versions"}, {"missing", "Missing files"}}
+
+// inView reports whether a view lists g. Missing games are only in their own.
+func inView(view string, g *store.Game, found map[string][]library.Issue, versions map[string][]*store.Game) bool {
+	if g.Missing != (view == "missing") {
+		return false
+	}
+	switch view {
+	case "noart":
+		return g.Pick(store.BoxArt) == nil
+	case "review":
+		return g.Review
+	case "warnings":
+		return slices.ContainsFunc(found[g.ID], func(i library.Issue) bool { return !i.Ignored })
+	case "versions":
+		return versions[g.ID] != nil
+	}
+	return true
+}
+
+type viewCount struct {
+	ID, Name string
+	Count    int
+}
+
+// viewCounts counts what each view would list with this filter. It leaves out
+// empty ones, except the first and the one in use.
+func (s *Server) viewCounts(f filter, found map[string][]library.Issue) []viewCount {
+	n := make([]int, len(views))
+	versions := s.St.Versions()
+	for _, g := range s.St.Games() {
+		if f.System != "" && g.System != f.System || !f.Match(g) {
+			continue
+		}
+		for i, v := range views {
+			if inView(v[0], g, found, versions) {
+				n[i]++
+			}
+		}
+	}
+	var out []viewCount
+	for i, v := range views {
+		if n[i] > 0 || i == 0 || v[0] == f.Show {
+			out = append(out, viewCount{v[0], v[1], n[i]})
+		}
+	}
+	return out
+}
+
 // match lists the games a filter shows. found is what is wrong with each.
 func (s *Server) match(f filter, found map[string][]library.Issue) []*store.Game {
-	all := s.St.Games()
 	var versions map[string][]*store.Game
-	switch f.Show {
-	case "versions":
+	if f.Show == "versions" {
 		versions = s.St.Versions()
 	}
 	var out []*store.Game
-	for _, g := range all {
-		if f.System != "" && g.System != f.System || g.Missing != (f.Show == "missing") {
-			continue
-		}
-		switch f.Show {
-		case "noart":
-			if g.Pick(store.BoxArt) != nil {
-				continue
-			}
-		case "review":
-			if !g.Review {
-				continue
-			}
-		case "warnings":
-			if !slices.ContainsFunc(found[g.ID], func(i library.Issue) bool { return !i.Ignored }) {
-				continue
-			}
-		case "versions":
-			if versions[g.ID] == nil {
-				continue
-			}
-		}
-		if f.Match(g) {
+	for _, g := range s.St.Games() {
+		if (f.System == "" || g.System == f.System) && inView(f.Show, g, found, versions) && f.Match(g) {
 			out = append(out, g)
 		}
 	}
@@ -145,12 +173,21 @@ func (s *Server) games(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.FormValue("page"))
 	n = min(max(n, 1), pages)
 	counts, total := s.systemCounts()
+	keep, undecided := 0, 0 // games whose new choices can be put aside, or not yet
+	if f.Show == "review" {
+		for _, g := range gs {
+			if g.Undecided() {
+				undecided++
+			} else {
+				keep++
+			}
+		}
+	}
 	s.render(w, r, "games", "Games", map[string]any{
-		"Filter": f, "Parts": ruleParts(f.Rule), "Choices": s.choices(f.Rule), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total,
+		"Filter": f, "Parts": ruleParts(f.Rule), "Choices": s.choices(f.Rule), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total, "Keep": keep, "Undecided": undecided,
 		"Systems": counts, "Page": n, "Pages": pages, "Prev": f.With("page", fmt.Sprint(n-1)), "Next": f.With("page", fmt.Sprint(n+1)),
 		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Issues": found, "IssueCount": s.issueList(found, false).Count, "Library": s.Cfg.Library,
-		"ConfigFile": s.Cfg.File, "Here": r.URL.RequestURI(), "Shows": [][2]string{
-			{"", "All games"}, {"noart", "No box art"}, {"review", "New choices"}, {"warnings", "With issues"}, {"versions", "Several versions"}, {"missing", "Missing files"}},
+		"ConfigFile": s.Cfg.File, "Here": r.URL.RequestURI(), "Views": s.viewCounts(f, found),
 	})
 }
 
@@ -213,6 +250,11 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, g.ID)
 		}
 	}
+	if do == "keep" {
+		msg, err := s.keepChoices(ids)
+		back(w, r, to, msg, err)
+		return
+	}
 	if len(ids) == 0 {
 		back(w, r, to, "", errors.New("tick some games first"))
 		return
@@ -254,6 +296,36 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back(w, r, to, plural(len(picked), "game is", "games are")+" in “"+c.Name+"”", nil)
+}
+
+// keepChoices marks the new choices of these games as seen, except where a cover
+// or details still have to be chosen. No choice changes.
+func (s *Server) keepChoices(ids []string) (string, error) {
+	kept, undecided := 0, 0
+	skip := errors.New("nothing to keep")
+	for _, id := range ids {
+		_, err := s.St.UpdateGame(id, func(g *store.Game) error {
+			switch {
+			case !g.Review:
+				return skip
+			case g.Undecided():
+				undecided++
+				return skip
+			}
+			g.Reviewed()
+			return nil
+		})
+		if err == nil {
+			kept++
+		} else if err != skip && !errors.Is(err, store.ErrNotFound) {
+			return "", err
+		}
+	}
+	msg := "Kept your current choices for " + plural(kept, "game", "games") + "."
+	if undecided > 0 {
+		msg += " " + plural(undecided, "game still needs", "games still need") + " a cover or details chosen."
+	}
+	return msg, nil
 }
 
 type kindView struct {

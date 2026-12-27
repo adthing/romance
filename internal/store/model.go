@@ -146,6 +146,15 @@ func (g *Game) IsNew(c Candidate) bool {
 // Reviewed marks every choice found so far as seen.
 func (g *Game) Reviewed() { g.Review, g.Seen = false, time.Now().UTC() }
 
+// Undecided reports whether a cover or details were found but never chosen.
+// Choosing none is a choice too.
+func (g *Game) Undecided() bool {
+	return slices.ContainsFunc(g.Candidates, func(c Candidate) bool {
+		_, chosen := g.Selected[c.Kind]
+		return !chosen && (c.Kind == BoxArt || c.Kind == MetaKind)
+	})
+}
+
 // Base is the ROM name frontends use for artwork: no extension for files, the
 // folder name for multi-disc games.
 func (g *Game) Base() string {

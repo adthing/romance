@@ -140,12 +140,17 @@ Games on the same system are versions of each other if their names only differ b
 such as "(USA)" and "(Europe) (Rev 1)", or if Hasheous recognised them as the same
 game, which also finds names that changed by region. Discs of one game, hacks and arcade
 games are never treated as versions. A game's page lists its other versions, and
-**Several versions** in the game list shows them all.
+**Several versions** above the game list shows them all.
 
 ## Compare covers
 
 Scraping never replaces a cover you already have. It adds choices to the game's
-page and marks the game "New choices". To see every cover
+page and marks the game "New choices". If you are happy with what was chosen, open
+**New choices** above the game list and press **Keep current choices**: it clears the mark
+for every game listed, so filter first to do one system at a time. Games where a cover or
+details were found but none was chosen stay marked.
+
+To see every cover
 side by side, open **Compare covers** above the game list. You can also pick one
 region there, such as Japanese covers. Each
 cover shows its size in pixels and its file size, as do the choices on a game's page.
@@ -288,7 +293,7 @@ A theme loads after the default styles.
   `.grid`, `.card`, `.cover`, `.card-title`, `.card-meta`, `.tag`, `.notice`,
   `.game-head`, `.picker`, `.option`, `.selected`, `.chip`, `.rows`.
 - Buttons: `button`, `.button`, `.primary` (the main action), `.danger`.
-- More classes: `.listbar` (the bar above the games, which needs a background
+- More classes: `.views` (the lists of games to switch between), `.listbar` (the bar above the games, which needs a background
   because games scroll under it), `.cover-tags`, `.card-info`, `.tags`, `.badge`,
   `.tag-new`, `.notice-new`, `.notice-warn`, `.notice-error`, `.texts`,
   `.filters` (the filters in use above the games), `.versions` (a link to a game's versions),

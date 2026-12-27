@@ -44,6 +44,7 @@ h1 { font-weight: 300; font-size: 2rem; letter-spacing: .04em; color: var(--titl
 h2 { font-weight: 400; letter-spacing: .04em; color: var(--title); }
 
 .panel, .option, .texts li { background: rgb(10 18 56 / .75); }
+.menu > .panel { background: var(--surface); } /* menus float over the games */
 .listbar { margin: -.6rem -.6rem .6rem; padding: .6rem; background: rgb(10 18 56 / .9); border: 1px solid var(--line); border-radius: var(--radius); }
 .primary { box-shadow: 0 0 18px rgb(53 212 143 / .45); }
 
