@@ -28,6 +28,7 @@ a { color: var(--accent); }
 h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 .9rem; overflow-wrap: anywhere; }
 h1 + .muted { margin-top: -.4rem; }
 h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+h3 { font-size: 1rem; margin: 0 0 .6rem; }
 ul { list-style: none; margin: 0; padding: 0; }
 code, .path { font-family: ui-monospace, monospace; font-size: .85em; overflow-wrap: anywhere; }
 .muted, small { color: var(--muted); }
@@ -91,6 +92,14 @@ textarea { width: 100%; line-height: 1.5; resize: vertical; }
 .folders label { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; gap: .1rem .6rem; align-items: center; }
 .folders input { min-width: 0; }
 .folders .field-error { grid-column: 1 / -1; }
+/* What there is to know about a frontend, and its folder for each console. */
+.how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem 1.25rem; max-width: 80ch; margin: 0 0 .75rem; }
+.how dt { color: var(--muted); }
+.how dd { margin: 0; overflow-wrap: anywhere; }
+/* Devices, then frontends. */
+.part + .part { margin-top: 2.25rem; }
+.part > h2 { font-size: 1.25rem; }
+.part > h2 + .muted { margin-top: -.5rem; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin: 0 0 1rem; }
 .panel > :first-child, .panel > form > :first-child { margin-top: 0; }
 .panel > :last-child, .panel > form > :last-child { margin-bottom: 0; }

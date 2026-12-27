@@ -172,31 +172,90 @@ func (l *Layout) check() error {
 // ReadLayout loads a layout. sum identifies the file's content. A layout with
 // a problem is returned with it, as far as it could be read.
 func ReadLayout(dir, file string) (l Layout, sum string, err error) {
-	if !layoutFile.MatchString(file) {
-		return l, "", store.ErrNotFound
-	}
-	b, err := os.ReadFile(filepath.Join(dir, file+".toml"))
-	if errors.Is(err, os.ErrNotExist) {
-		return l, "", store.ErrNotFound
-	}
+	b, err := LayoutFile(dir, file)
 	if err != nil {
-		return l, "", fmt.Errorf("%s.toml can't be read: %w", file, unwrapPath(err))
+		return l, "", err
 	}
 	h := sha256.Sum256(b)
-	sum = hex.EncodeToString(h[:8])
+	l, err = parseLayout(file, b)
+	return l, hex.EncodeToString(h[:8]), err
+}
+
+// parseLayout reads a layout file's content. file is its name without .toml.
+func parseLayout(file string, b []byte) (l Layout, err error) {
 	md, err := toml.Decode(string(b), &l)
 	l.tidy()
 	if err != nil {
 		var pe toml.ParseError
 		if errors.As(err, &pe) {
-			return l, sum, fmt.Errorf("%s.toml has a mistake on line %d", file, pe.Position.Line)
+			return l, fmt.Errorf("%s.toml has a mistake on line %d", file, pe.Position.Line)
 		}
-		return l, sum, fmt.Errorf("%s.toml has a value of the wrong type", file)
+		return l, fmt.Errorf("%s.toml has a value of the wrong type", file)
 	}
 	if u := md.Undecoded(); len(u) > 0 {
-		return l, sum, fmt.Errorf("%s.toml has an unknown setting: %s", file, u[0])
+		return l, fmt.Errorf("%s.toml has an unknown setting: %s", file, u[0])
 	}
-	return l, sum, l.check()
+	return l, l.check()
+}
+
+// newFile picks an unused file name for a frontend. Hold layoutLock.
+func newFile(dir, name string) (string, error) {
+	base := strings.Trim(notInFile.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if base == "" {
+		base = "frontend"
+	}
+	base = strings.Trim(base[:min(len(base), 60)], "-")
+	file := base
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(filepath.Join(dir, file+".toml")); errors.Is(err, os.ErrNotExist) {
+			return file, nil
+		} else if err != nil {
+			return "", fmt.Errorf("can't save the frontend: %w", unwrapPath(err))
+		}
+		file = fmt.Sprintf("%s-%d", base, n)
+	}
+}
+
+// ImportLayout adds a layout file someone shared, exactly as it is, and returns
+// its new file name. name is what the file was called, for errors.
+func ImportLayout(dir, name string, b []byte) (string, error) {
+	name = strings.TrimSuffix(name, path.Ext(name))
+	l, err := parseLayout(name, b)
+	if le := (*LayoutError)(nil); errors.As(err, &le) {
+		return "", fmt.Errorf("this file can't be used: %s.toml has a problem with “%s”: %s", name, le.Field, le.Msg)
+	} else if err != nil {
+		return "", fmt.Errorf("this file can't be used: %w", err)
+	}
+	layoutLock.Lock()
+	defer layoutLock.Unlock()
+	for _, p := range Presets(dir) {
+		if strings.EqualFold(p.Name, l.Name) {
+			return "", fmt.Errorf("there is already a frontend called “%s”. Change the name at the top of the file, then import it again", p.Name)
+		}
+	}
+	file, err := newFile(dir, l.Name)
+	if err != nil {
+		return "", err
+	}
+	if err := store.WriteFile(filepath.Join(dir, file+".toml"), b); err != nil {
+		return "", fmt.Errorf("can't save the frontend: %w", unwrapPath(err))
+	}
+	return file, nil
+}
+
+// LayoutFile returns a layout file's content, to share it.
+func LayoutFile(dir, file string) ([]byte, error) {
+	if !layoutFile.MatchString(file) {
+		return nil, store.ErrNotFound
+	}
+	b, err := os.ReadFile(filepath.Join(dir, file+".toml"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, store.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s.toml can't be read: %w", file, unwrapPath(err))
+	}
+	return b, nil
 }
 
 // SaveLayout writes a layout and returns its file name. An empty file creates
@@ -214,19 +273,9 @@ func SaveLayout(dir, file, sum string, l Layout) (string, error) {
 		}
 	}
 	if file == "" {
-		base := strings.Trim(notInFile.ReplaceAllString(strings.ToLower(l.Name), "-"), "-")
-		if base == "" {
-			base = "frontend"
-		}
-		base = strings.Trim(base[:min(len(base), 60)], "-")
-		file = base
-		for n := 2; ; n++ {
-			if _, err := os.Lstat(filepath.Join(dir, file+".toml")); errors.Is(err, os.ErrNotExist) {
-				break
-			} else if err != nil {
-				return "", fmt.Errorf("can't save the frontend: %w", unwrapPath(err))
-			}
-			file = fmt.Sprintf("%s-%d", base, n)
+		var err error
+		if file, err = newFile(dir, l.Name); err != nil {
+			return "", err
 		}
 	} else if _, now, err := ReadLayout(dir, file); errors.Is(err, store.ErrNotFound) {
 		return file, err
@@ -296,18 +345,4 @@ func (p Preset) artExt(a *store.Candidate) string {
 		return ".jpg"
 	}
 	return path.Ext(a.File)
-}
-
-// Example returns where a game and its artwork would go on a card. Both are
-// empty if the frontend has no folder for its console.
-func (p Preset) Example(g *store.Game) (rom, art string) {
-	if p.layout == nil || p.layout.Systems[g.System] == "" {
-		return "", ""
-	}
-	folder := p.layout.Systems[g.System]
-	rom = p.dest(g, folder, g.Launch)
-	if p.layout.Art != "" {
-		art = p.layout.artPath(g, folder, p.artExt(g.Pick(store.BoxArt)))
-	}
-	return rom, art
 }

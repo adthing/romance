@@ -1,0 +1,43 @@
+{{define "content"}}
+<h1>Export</h1>
+<section class="part">
+<h2>Devices</h2>
+<details class="panel" {{if or .Failed (not .Rows)}}open{{end}}><summary>Add a device</summary>
+<form method="post" action="/devices">
+  {{template "device-fields" .Device}}
+  <button>Add device</button>
+</form></details>
+{{if .Rows}}<ul class="set-list">{{range .Rows}}<li class="panel set-row">
+  <span class="set-name"><a href="/devices/{{.ID}}"><strong>{{.Name}}</strong></a>
+  <span class="muted">{{.Preset.Name}}, {{plural .Count "game" "games"}} selected</span>
+  <span class="muted">{{if .State.OK}}{{size .State.Free}} free{{if gt .State.Total 0}} of {{size .State.Total}}{{end}}{{else if .State.Setup}}This card isn't set up yet{{else}}Can't export: {{.State.Problem}}{{end}}</span></span>
+  {{if or .State.OK .State.Setup}}{{template "card" dict "Blocks" (blocks .State.Total .State.Free 0 0)}}{{end}}
+  <span class="row-end"><span class="tag{{if .State.Problem}} tag-warn{{end}}">{{if .State.OK}}Ready{{else if .State.Setup}}Needs setup{{else}}Not available{{end}}</span>{{if .State.OK}} <a class="button" href="/devices/{{.ID}}/preview">Preview export</a>{{else if .State.Setup}} <a class="button" href="/devices/{{.ID}}">Set up</a>{{end}}</span>
+</li>{{end}}</ul>{{end}}
+</section>
+<section class="part">
+<h2>Frontends</h2>
+<p class="muted">A frontend is the menu your device starts games from. It decides where games and artwork go on the card.</p>
+{{with .New}}<details class="panel" {{if .Failed}}open{{end}}><summary>Add a frontend</summary>
+<div class="columns">
+<form method="post" action="/frontends">
+  <h3>Design your own</h3>
+  <input type="hidden" name="form" value="frontend">
+  <label class="field">Name <input name="name" required value="{{.Name}}"{{with index $.New.Wrong "name"}} aria-invalid="true" aria-describedby="frontend-name-error" autofocus{{end}}>{{with index $.New.Wrong "name"}}<span class="field-error" id="frontend-name-error" role="alert">{{.}}</span>{{end}}</label>
+  <label class="field">Start with console folders like <select name="start"><option value="tags">GB, FC, PS (NextUI's short names)</option><option value="esde" {{if eq .Start "esde"}}selected{{end}}>gb, nes, psx (ES-DE's names)</option></select><small>You can change each one next.</small></label>
+  <button>Create</button>
+</form>
+<form method="post" action="/export/import" enctype="multipart/form-data">
+  <h3>Import one</h3>
+  <label class="field"><span>A <code>.toml</code> file someone shared</span> <input type="file" name="file" accept=".toml" required{{with index .Wrong "file"}} aria-invalid="true" aria-describedby="file-error" autofocus{{end}}>{{with index .Wrong "file"}}<span class="field-error" id="file-error" role="alert">{{.}}</span>{{end}}</label>
+  <button>Import</button>
+</form>
+</div></details>{{end}}
+<ul class="set-list">{{range .Frontends}}<li class="panel set-row">
+  <span class="set-name"><a href="{{frontendURL .Preset}}"><strong>{{.Name}}</strong></a>
+  <span class="muted">{{if .Problem}}{{sentence .Problem}}{{else}}{{.Summary}}{{end}}</span>
+  {{with .Devices}}<span class="muted">Used by {{range $i, $d := .}}{{if $i}}, {{end}}{{$d.Name}}{{end}}</span>{{end}}</span>
+  <span class="row-end">{{if .Problem}}<span class="tag tag-warn">Can't be used</span>{{else if .Untested}}<span class="tag tag-warn">Untested</span>{{end}}<span class="tag">{{if .File}}Yours{{else}}Built in{{end}}</span></span>
+</li>{{end}}</ul>
+</section>
+{{end}}

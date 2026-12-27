@@ -3,11 +3,10 @@
 
 {{define "content"}}
 <h1>{{.P.Name}}</h1>
-<p class="muted">{{if .UsedBy}}Used by {{range $i, $d := .UsedBy}}{{if $i}}, {{end}}<a href="/devices/{{.ID}}">{{.Name}}</a>{{end}}{{else}}To use it, choose it for a <a href="/devices">device</a>{{end}}. Saved in <code>{{.Dir}}/{{.File}}.toml</code></p>
+<p class="muted">{{template "used-by" .UsedBy}}. Saved in <code>{{.Dir}}/{{.File}}.toml</code>. <a href="/frontends/{{.File}}.toml" download>Download it</a> to share it.</p>
 {{if .Unreadable}}<p class="notice notice-error">{{sentence .P.Problem}}. Fix the file in a text editor, then reload this page.</p>
 {{else}}
-{{with .Examples}}<section class="panel"><h2>Where your games would go</h2>
-<ul class="rows">{{range .}}<li><span>{{template "title" .Title}}<br><span class="path muted">{{.ROM}}</span>{{with .Art}}<br><span class="path muted">{{.}}</span>{{end}}</span></li>{{end}}</ul></section>{{end}}
+{{template "examples" .Examples}}
 <form class="panel" method="post" action="/frontends/{{.File}}">
   <input type="hidden" name="sum" value="{{.Sum}}">
   <h2>Settings</h2>

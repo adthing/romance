@@ -109,7 +109,7 @@ func (s *Server) load() {
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
-		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "worst": worst, "issuesURL": issuesURL, "exampleCard": config.ExampleCard,
+		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "worst": worst, "issuesURL": issuesURL, "exampleCard": config.ExampleCard, "frontendURL": frontendURL,
 		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
 	}
 	s.pages = map[string]*template.Template{}
@@ -211,7 +211,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /sets/{id}", s.updateSet)
 	m.HandleFunc("POST /sets/{id}/game", s.changeSetGame)
 	m.HandleFunc("POST /sets/{id}/delete", s.deleteSet)
-	m.HandleFunc("GET /devices", s.devices)
+	m.HandleFunc("GET /export", s.exportPage)
+	m.HandleFunc("GET /devices", toExport)
+	m.HandleFunc("GET /frontends", toExport)
 	m.HandleFunc("POST /devices", s.createDevice)
 	m.HandleFunc("GET /devices/{id}", s.device)
 	m.HandleFunc("POST /devices/{id}", s.updateDevice)
@@ -219,7 +221,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /devices/{id}/preview", s.preview)
 	m.HandleFunc("POST /devices/{id}/export", s.export)
 	m.HandleFunc("POST /devices/{id}/delete", s.deleteDevice)
-	m.HandleFunc("GET /frontends", s.frontends)
+	m.HandleFunc("GET /frontends/built-in/{id}", s.builtIn)
+	m.HandleFunc("POST /export/import", s.importFrontend) // not under /frontends, where a file could have this name
 	m.HandleFunc("POST /frontends", s.createFrontend)
 	m.HandleFunc("GET /frontends/{file}", s.frontend)
 	m.HandleFunc("POST /frontends/{file}", s.updateFrontend)

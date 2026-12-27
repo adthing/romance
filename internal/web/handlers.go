@@ -794,7 +794,12 @@ func (s *Server) presets(current string) []export.Preset {
 	return ps
 }
 
-func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
+// toExport sends old addresses to the Export page.
+func toExport(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/export", http.StatusFound)
+}
+
+func (s *Server) exportPage(w http.ResponseWriter, r *http.Request) {
 	type row struct {
 		*store.Device
 		Preset export.Preset
@@ -806,9 +811,19 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 		p, st := s.deviceState(d)
 		rows = append(rows, row{d, p, st, len(s.St.GamesIn(d.Sets))})
 	}
-	form := typed(r, &store.Device{ArtKind: store.BoxArt, Preset: "nextui"})
-	s.render(w, r, "devices", "Devices", map[string]any{"Rows": rows, "Presets": s.presets(form.Preset), "Sets": s.St.Sets(),
-		"Form": form, "Failed": failed(r), "Wrong": wrong(r), "ArtKinds": store.ArtKinds, "Drives": export.Drives(s.Cfg)})
+	// The page has three forms. Only the one that failed shows the error.
+	form := &store.Device{ArtKind: store.BoxArt, Preset: "nextui"}
+	var deviceWrong, frontendWrong map[string]string
+	deviceFailed, frontendFailed := false, false
+	if r.FormValue("form") == "frontend" {
+		frontendFailed, frontendWrong = failed(r), wrong(r)
+	} else {
+		form, deviceFailed, deviceWrong = typed(r, form), failed(r), wrong(r)
+	}
+	s.render(w, r, "export", "Export", map[string]any{"Rows": rows, "Failed": deviceFailed,
+		"Device":    map[string]any{"Form": form, "Wrong": deviceWrong, "Presets": s.presets(form.Preset), "Sets": s.St.Sets(), "ArtKinds": store.ArtKinds, "Drives": export.Drives(s.Cfg)},
+		"Frontends": s.frontendRows(),
+		"New":       map[string]any{"Failed": frontendFailed, "Wrong": frontendWrong, "Name": r.FormValue("name"), "Start": r.FormValue("start")}})
 }
 
 // again returns to a form after an error, with what was typed in its address.
@@ -885,7 +900,7 @@ func (s *Server) createDevice(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	d, err := s.St.UpdateDevice("", s.fillDevice(r))
 	if err != nil {
-		back(w, r, again("/devices", r, err, deviceFields...), "", err)
+		back(w, r, again("/export", r, err, deviceFields...), "", err)
 		return
 	}
 	back(w, r, "/devices/"+d.ID, "Device added", nil)
@@ -1063,7 +1078,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteDevice(w http.ResponseWriter, r *http.Request) {
-	back(w, r, "/devices", "Device removed. Its card is untouched.", s.St.DeleteDevice(r.PathValue("id")))
+	back(w, r, "/export", "Device removed. Its card is untouched.", s.St.DeleteDevice(r.PathValue("id")))
 }
 
 func (s *Server) activity(w http.ResponseWriter, r *http.Request) {

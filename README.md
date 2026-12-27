@@ -184,6 +184,9 @@ collection, which is a playlist shown on the device; romance doesn't create thos
 | ES-DE | `ROMs/gb` | `ES-DE/downloaded_media`, `gamelist.xml` |
 | Cocoon (untested) | same as ES-DE | same as ES-DE |
 
+The **Export** page lists your devices, then every frontend. Open a frontend to see
+where your own games would go, and its folder for each console.
+
 romance records what it writes in a `.romance` folder on the card. It only
 removes files listed there that haven't changed since, and never overwrites a
 file it didn't write. ES-DE's `gamelist.xml` is the exception: missing details
@@ -191,12 +194,13 @@ are filled in, and your own edits are kept. BIOS files and saves aren't exported
 
 ### Your own frontend
 
-If yours isn't in the table, open **Devices**, then **Design your own**. You say
+If yours isn't in the table, open **Export**, then **Add a frontend**. You say
 where its ROMs and artwork go and what it calls each console. The page shows where
 some of your own games would end up. Then choose it for a device.
 
 Each one is a `.toml` file in the `frontends` folder inside the data folder. To share
-it, copy the file. Saving on the page rewrites the file, without your comments.
+it, use the download link on its page. To use one someone shared, open **Add a frontend**
+and import it, or put it in that folder yourself. Saving on the page rewrites the file, without your comments.
 
 - `roms`: the folder holding the console folders. ROM files always keep their
   names and subfolders, because save files depend on them.
@@ -211,7 +215,7 @@ it, copy the file. Saving on the page rewrites the file, without your comments.
   that aren't listed are skipped.
 
 This one is for [Cannoli](https://cannoli.dev). It follows Cannoli's documentation but is
-**untested** on a device. Save it as `cannoli.toml`, and use the Cannoli Root as the
+**untested** on a device. Save it as `cannoli.toml` and import it, and use the Cannoli Root as the
 device's card folder:
 
 ```toml
@@ -299,7 +303,8 @@ A theme loads after the default styles.
   `.filters` (the filters in use above the games), `.versions` (a link to a game's versions),
   `.edit` (the details form), `.fields` and `.rule` (short fields side by side),
   `.issues` (a type of issue and its games), `.issue` (what is wrong with one game), `.issue-scan`,
-  `.quit` (the Quit button in the top bar), `.set-row` (a set, device, frontend or issue), `.folders` (a frontend's console folders).
+  `.quit` (the Quit button in the top bar), `.set-row` (a set, device, frontend or issue), `.folders` (a frontend's console folders),
+  `.part` (devices and frontends on the Export page), `.how` (how a built-in frontend works).
 - The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
   `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.
 - `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.

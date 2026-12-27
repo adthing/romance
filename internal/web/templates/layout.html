@@ -17,7 +17,7 @@
   <nav class="nav">
     <a href="/" {{if or (eq .Nav "games") (eq .Nav "game") (eq .Nav "covers") (eq .Nav "issues")}}aria-current="page"{{end}}>Games</a>
     <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
-    <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview") (eq .Nav "frontends") (eq .Nav "frontend")}}aria-current="page"{{end}}>Devices</a>
+    <a href="/export" {{if or (eq .Nav "export") (eq .Nav "device") (eq .Nav "preview") (eq .Nav "frontend") (eq .Nav "builtin")}}aria-current="page"{{end}}>Export</a>
     <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>
     <a href="/settings" {{if or (eq .Nav "settings") (eq .Nav "delete")}}aria-current="page"{{end}}>Settings</a>
   </nav>
@@ -83,3 +83,8 @@
 {{end}}
 
 {{define "detail"}}<label class="field">{{.Label}} <input name="{{.Name}}" value="{{.Value}}"{{with .List}} list="{{.}}"{{end}}{{with .Hint}} placeholder="{{.}}"{{end}}{{if index .Wrong .Name}} aria-invalid="true" aria-describedby="{{.Name}}-error" autofocus{{end}}>{{with index .Wrong .Name}}<span class="field-error" id="{{$.Name}}-error" role="alert">{{.}}</span>{{end}}</label>{{end}}
+
+{{define "used-by"}}{{if .}}Used by {{range $i, $d := .}}{{if $i}}, {{end}}<a href="/devices/{{.ID}}">{{.Name}}</a>{{end}}{{else}}To use it, choose it for a <a href="/export">device</a>{{end}}{{end}}
+
+{{define "examples"}}{{with .}}<section class="panel"><h2>Where your games would go</h2>
+<ul class="rows">{{range .}}<li><span>{{template "title" .Title}}<br><span class="path muted">{{.ROM}}</span>{{with .Art}}<br><span class="path muted">{{.}}</span>{{end}}</span></li>{{end}}</ul></section>{{end}}{{end}}

@@ -72,7 +72,7 @@ func TestPages(t *testing.T) {
 	dev := strings.Split(w.Header().Get("Location"), "?")[0]
 	do(h, "POST", dev+"/setup", nil)
 	g := s.St.Games()[0]
-	for _, p := range []string{"/", "/?q=a&show=warnings", "/?page=99", "/games/" + g.ID, "/covers", "/covers?system=gb&region=zz&page=9", "/sets", col, "/devices", dev, dev + "/preview", "/activity", "/activity/list", "/settings"} {
+	for _, p := range []string{"/", "/?q=a&show=warnings", "/?page=99", "/games/" + g.ID, "/covers", "/covers?system=gb&region=zz&page=9", "/sets", col, "/export", "/frontends/built-in/nextui", "/frontends/built-in/esde", dev, dev + "/preview", "/activity", "/activity/list", "/settings"} {
 		w := do(h, "GET", p, nil)
 		b := w.Body.String()
 		if w.Code != 200 || p != "/activity/list" && !strings.Contains(b, "</html>") {

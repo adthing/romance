@@ -1,6 +1,6 @@
 {{define "content"}}
 <h1>{{.D.Name}}</h1>
-<p class="muted">{{if .Preset.File}}<a href="/frontends/{{.Preset.File}}">{{.Preset.Name}}</a>{{else}}{{.Preset.Name}}{{end}}{{with .Preset.Note}}: {{.}}{{end}}</p>
+<p class="muted">{{with frontendURL .Preset}}<a href="{{.}}">{{$.Preset.Name}}</a>{{else}}{{.Preset.Name}}{{end}}{{with .Preset.Summary}}: {{.}}{{end}}</p>
 {{if .Preset.Untested}}<p class="notice notice-warn">This frontend's export hasn't been tried on a real device.</p>{{end}}
 <section class="panel">
 {{if .State.OK}}

@@ -2,7 +2,9 @@ package web
 
 import (
 	"errors"
+	"io"
 	"net/http"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,29 +24,37 @@ func asField(err error) error {
 	return err
 }
 
+// frontendURL is the page about a frontend, or "" if there is none.
+func frontendURL(p export.Preset) string {
+	switch {
+	case p.File() != "":
+		return "/frontends/" + p.File()
+	case p.Problem == "":
+		return "/frontends/built-in/" + p.ID
+	}
+	return ""
+}
+
 // usedBy lists the devices that use a frontend.
-func (s *Server) usedBy(file string) (out []*store.Device) {
+func (s *Server) usedBy(preset string) (out []*store.Device) {
 	for _, d := range s.St.Devices() {
-		if d.Preset == "custom:"+file {
+		if d.Preset == preset {
 			out = append(out, d)
 		}
 	}
 	return
 }
 
-func (s *Server) frontends(w http.ResponseWriter, r *http.Request) {
-	type row struct {
-		export.Preset
-		Devices int
-	}
-	var rows []row
+type frontendRow struct {
+	export.Preset
+	Devices []*store.Device
+}
+
+func (s *Server) frontendRows() (out []frontendRow) {
 	for _, p := range export.Presets(s.St.FrontendsDir()) {
-		if p.File() != "" {
-			rows = append(rows, row{p, len(s.usedBy(p.File()))})
-		}
+		out = append(out, frontendRow{p, s.usedBy(p.ID)})
 	}
-	s.render(w, r, "frontends", "Frontends", map[string]any{"Rows": rows, "Failed": failed(r), "Wrong": wrong(r),
-		"Name": r.FormValue("name"), "Start": r.FormValue("start"), "Dir": s.St.FrontendsDir()})
+	return
 }
 
 func (s *Server) createFrontend(w http.ResponseWriter, r *http.Request) {
@@ -52,10 +62,73 @@ func (s *Server) createFrontend(w http.ResponseWriter, r *http.Request) {
 	f, err := export.SaveLayout(s.St.FrontendsDir(), "", "", export.StartLayout(r.FormValue("name"), r.FormValue("start") == "esde"))
 	if err != nil {
 		err = asField(err)
-		back(w, r, again("/frontends", r, err, "name", "start"), "", err)
+		back(w, r, again("/export", r, err, "form", "name", "start"), "", err)
 		return
 	}
 	back(w, r, "/frontends/"+f, "Frontend created. Now set its folders", nil)
+}
+
+// importFrontend adds a frontend from a file someone shared.
+func (s *Server) importFrontend(w http.ResponseWriter, r *http.Request) {
+	file, err := "", error(fieldError{"file", "choose a .toml file of up to 1 MB"})
+	if f, h, ferr := r.FormFile("file"); ferr == nil {
+		defer f.Close()
+		const most = 1 << 20
+		if b, rerr := io.ReadAll(io.LimitReader(f, most+1)); rerr == nil && len(b) <= most && strings.EqualFold(path.Ext(h.Filename), ".toml") {
+			if file, err = export.ImportLayout(s.St.FrontendsDir(), h.Filename, b); err != nil {
+				err = fieldError{"file", err.Error()}
+			}
+		}
+	}
+	if err != nil {
+		// A browser doesn't keep a chosen file, so there is nothing typed to restore.
+		back(w, r, "/export?form=frontend&field=file&name=", "", err)
+		return
+	}
+	back(w, r, "/frontends/"+file, "Frontend imported. To use it, choose it for a device", nil)
+}
+
+// shareFrontend downloads a frontend's file.
+func (s *Server) shareFrontend(w http.ResponseWriter, r *http.Request, file string) {
+	b, err := export.LayoutFile(s.St.FrontendsDir(), file)
+	if errors.Is(err, store.ErrNotFound) {
+		s.notFound(w, r)
+		return
+	}
+	if err != nil {
+		back(w, r, "/frontends/"+file, "", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/toml")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+file+`.toml"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(b)
+}
+
+// builtIn explains how a built-in frontend works.
+func (s *Server) builtIn(w http.ResponseWriter, r *http.Request) {
+	p := export.GetPreset("", r.PathValue("id"))
+	if p.File() != "" || p.Problem != "" {
+		s.notFound(w, r)
+		return
+	}
+	// The library's own folder names can change where a console goes.
+	folders := map[string][]string{}
+	for _, g := range s.St.Games() {
+		if f := p.Folder(g); !g.Missing && !slices.Contains(folders[g.System], f) {
+			folders[g.System] = append(folders[g.System], f)
+		}
+	}
+	var here, others []folderField
+	for _, sys := range systems.All() {
+		if fs := folders[sys.ID]; fs != nil {
+			slices.Sort(fs)
+			here = append(here, folderField{sys.ID, sys.Name, strings.Join(fs, ", ")})
+		} else {
+			others = append(others, folderField{sys.ID, sys.Name, p.Folder(&store.Game{System: sys.ID})})
+		}
+	}
+	s.render(w, r, "builtin", p.Name, map[string]any{"P": p, "UsedBy": s.usedBy(p.ID), "Examples": examples(p, s.St.Games()), "Here": here, "Others": others})
 }
 
 type folderField struct {
@@ -87,11 +160,21 @@ func examples(p export.Preset, games []*store.Game) (out []example) {
 			break
 		}
 	}
+	if out == nil { // no games yet, so make one up
+		const f = "gba/My Game.gba"
+		if rom, art := p.Example(&store.Game{System: "gba", Folder: "gba", Path: f, Launch: f}); rom != "" {
+			out = append(out, example{"My Game", rom, art})
+		}
+	}
 	return out
 }
 
 func (s *Server) frontend(w http.ResponseWriter, r *http.Request) {
 	file := r.PathValue("file")
+	if f, ok := strings.CutSuffix(file, ".toml"); ok { // frontend names have no dots
+		s.shareFrontend(w, r, f)
+		return
+	}
 	l, sum, err := export.ReadLayout(s.St.FrontendsDir(), file)
 	if errors.Is(err, store.ErrNotFound) {
 		s.notFound(w, r)
@@ -128,7 +211,7 @@ func (s *Server) frontend(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := map[string]any{"P": p, "File": file, "L": l, "Width": width, "Sum": sum, "Wrong": bad, "Here": here, "Others": others, "OpenOthers": open || len(here) == 0,
-		"UsedBy": s.usedBy(file), "Dir": s.St.FrontendsDir(), "Unreadable": err != nil && le == nil}
+		"UsedBy": s.usedBy(p.ID), "Dir": s.St.FrontendsDir(), "Unreadable": err != nil && le == nil}
 	if err == nil {
 		data["Examples"] = examples(p, s.St.Games())
 	}
@@ -168,7 +251,7 @@ func (s *Server) updateFrontend(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) deleteFrontend(w http.ResponseWriter, r *http.Request) {
 	file := r.PathValue("file")
-	if ds := s.usedBy(file); len(ds) > 0 {
+	if ds := s.usedBy("custom:" + file); len(ds) > 0 {
 		back(w, r, "/frontends/"+file, "", errors.New("“"+ds[0].Name+"” uses this frontend. Choose another one for it first"))
 		return
 	}
@@ -177,5 +260,5 @@ func (s *Server) deleteFrontend(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	back(w, r, "/frontends", "Frontend deleted", err)
+	back(w, r, "/export", "Frontend deleted", err)
 }
