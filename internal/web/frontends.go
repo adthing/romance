@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -212,7 +213,7 @@ func (s *Server) frontend(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := map[string]any{"P": p, "File": file, "L": l, "Width": width, "Sum": sum, "Wrong": bad, "Here": here, "Others": others, "OpenOthers": open || len(here) == 0,
-		"UsedBy": s.usedBy(p.ID), "Dir": s.St.FrontendsDir(), "Unreadable": err != nil && le == nil}
+		"UsedBy": s.usedBy(p.ID), "SavedAs": filepath.Join(s.St.FrontendsDir(), file+".toml"), "Unreadable": err != nil && le == nil}
 	if err == nil {
 		data["Examples"] = examples(p, s.St.Games())
 	}

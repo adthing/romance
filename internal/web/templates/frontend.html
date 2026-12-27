@@ -3,7 +3,7 @@
 
 {{define "content"}}
 <h1>{{.P.Name}}</h1>
-<p class="muted">{{template "used-by" .UsedBy}}. Saved in <code>{{.Dir}}/{{.File}}.toml</code>. <a href="/frontends/{{.File}}.toml" download>Download it</a> to share it.</p>
+<p class="muted">{{template "used-by" .UsedBy}}. Saved in <code>{{.SavedAs}}</code>. <a href="/frontends/{{.File}}.toml" download>Download it</a> to share it.</p>
 {{if .Unreadable}}<p class="notice notice-error">{{sentence .P.Problem}}. Fix the file in a text editor, then reload this page.</p>
 {{else}}
 {{template "examples" .Examples}}

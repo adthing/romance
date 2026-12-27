@@ -476,13 +476,15 @@ func (pl *planner) removals() {
 
 // badName explains why FAT can't store a path.
 func badName(p string) string {
-	if !filepath.IsLocal(filepath.FromSlash(p)) {
-		return "the name isn't safe to use"
-	}
+	// This comes first because it says what is wrong: Windows also calls a name
+	// with a : unsafe.
 	for part := range strings.SplitSeq(p, "/") {
 		if why := romname.CardProblem(part); why != "" {
 			return why
 		}
+	}
+	if !filepath.IsLocal(filepath.FromSlash(p)) {
+		return "the name isn't safe to use"
 	}
 	return ""
 }
