@@ -1,3 +1,6 @@
+# The release that make tag publishes. Change it, then run make tag.
+TAG := v0.1.0
+
 # Extra flags for `make run`, e.g. make run ARGS="-listen 127.0.0.1:9000"
 # To try the window: make run ARGS="-server=false"
 ARGS ?=
@@ -14,7 +17,7 @@ MAC_VERSION := $(if $(filter dev,$(V)),0.0.0,$(firstword $(subst -, ,$(V))))
 LICENCES := LICENSE THIRD-PARTY.txt
 
 .DEFAULT_GOAL := build
-.PHONY: app-windows app-mac install-linux package-linux package-windows package-mac build run reload test test-short check fmt sdcard clean help
+.PHONY: app-windows app-mac install-linux package-linux package-windows package-mac build run reload test test-short check fmt sdcard tag clean help
 
 build: ## Build ./romance
 	go build -ldflags "$(LDFLAGS)" -o romance .
@@ -86,6 +89,15 @@ fmt: ## Format the code
 
 sdcard: ## Create a fake NextUI card in testdata/sdcard
 	testdata/make-sdcard.sh
+
+tag: ## Tag the latest commit as TAG (top of this file) and push it to publish a release
+	@echo "$(TAG)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$' || { echo "TAG is $(TAG). Name it like v0.1.0 or v0.1.0-rc.1"; exit 1; }
+	@git fetch -q --tags origin main
+	@! git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null || { echo "$(TAG) already exists. Change TAG at the top of the Makefile"; exit 1; }
+	@[ "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" ] || { echo "This commit isn't the latest on GitHub's main. Push or pull first"; exit 1; }
+	@echo "Tagging as $(TAG): $$(git log -1 --format='%h %s')"
+	@git tag "$(TAG)"
+	@git push origin "refs/tags/$(TAG)" || { git tag -d "$(TAG)"; exit 1; }
 
 clean: ## Remove the built program (keeps testdata/sdcard)
 	rm -f romance

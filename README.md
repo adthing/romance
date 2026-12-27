@@ -24,20 +24,26 @@ For anything else, you can [describe your own frontend](docs/frontends.md).
 
 ## Install
 
-You need [Go](https://go.dev) 1.26.8 or newer, and Chrome, Chromium, Edge or Brave for the
-window. Without one of those, romance opens in a tab of your default browser.
+Download the [latest release](https://github.com/adthing/romance/releases/latest) for your
+computer:
 
-    make
-    ./romance -library ~/roms
+- **Windows**: `windows-amd64.zip`, or `windows-arm64.zip` for an ARM processor. Unzip it and
+  open `romance.exe`.
+- **Linux**: `linux-amd64.tar.gz`, or `linux-arm64.tar.gz` for an ARM processor. Unpack it and
+  run `./install.sh` to add romance to your applications menu, or just run `./romance`.
+- **Mac**: there is no download, but you can [build the app](docs/development.md#on-a-mac)
+  yourself.
 
-To start it without a terminal, build the app for your computer:
+The Windows app isn't signed, so the first time you may have to
+[allow it](docs/setup.md#allow-the-app). The Windows and Mac apps haven't been tried on a real
+computer yet.
 
-    make install-linux   # adds romance to your applications menu
-    make app-mac         # dist/romance.app (MAC_ARCH=amd64 for an Intel Mac)
-    make app-windows     # dist/romance.exe
+romance opens in its own window if you have Chrome, Chromium, Edge or Brave, and otherwise in
+a tab of your default browser. On first run, set your ROM folder in the
+[settings file](docs/setup.md#settings-file), then start romance again.
 
-The Mac and Windows apps haven't been tried on a real computer yet. To run romance on a
-NAS or another computer, see [Setup](docs/setup.md).
+To run it on a NAS or another computer, see [Setup](docs/setup.md#on-a-nas-or-server). To
+compile it yourself, see [Development](docs/development.md#build-the-app).
 
 ## First steps
 

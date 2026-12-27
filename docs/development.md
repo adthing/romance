@@ -34,18 +34,31 @@ keep.
 All of these work from Linux. To make the files on the releases page, in `dist/release`:
 
     make package-linux package-windows VERSION=v0.1.0
-    make package-mac VERSION=v0.1.0   # needs a Mac
+
+### On a Mac
+
+Releases don't include a Mac app, so build it yourself. You need macOS 12 or newer, Go, and
+Apple's command line tools (`xcode-select --install`).
+
+    git clone https://github.com/adthing/romance.git
+    cd romance
+    make app-mac      # on an Intel Mac: make app-mac MAC_ARCH=amd64
+
+Then move `dist/romance.app` to Applications and open it. To make a zip that works on both
+kinds of Mac, run `make package-mac`. romance isn't tested on Macs, so please report problems.
 
 ## Publish a release
 
-GitHub Actions tests every push to `main` and every pull request on Linux, macOS and Windows,
-and builds the packages. You can download them from the run for 7 days.
+GitHub Actions tests every push to `main` and every pull request on Linux and Windows, and
+builds the packages, which you can download from the run for 7 days. For macOS it only checks
+that the code compiles.
 
-To publish, push a tag. Its name is the version:
+To publish, push your changes and wait for that run to pass. Then set `TAG` at the top of the
+`Makefile` to the new version, such as `v0.2.0`, and run:
 
-    git tag v0.1.0
-    git push origin v0.1.0
+    make tag
 
+It tags the latest commit on `main` and pushes the tag. Uncommitted changes aren't included.
 The same tests run again, then the packages go on the releases page. If anything fails,
 nothing is published. A tag such as `v0.2.0-rc.1` makes a prerelease, which the latest-release
 link ignores.

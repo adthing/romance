@@ -30,10 +30,13 @@ Keys for artwork sources are in this file too, but the Settings page is the easi
 | `-data ~/romance-data` | Keep romance's files somewhere else |
 | `-listen 127.0.0.1:9000` | Use this address instead of the one in `config.toml` |
 | `-server` | Only run the server: no window, **Quit** button or log file |
+| `-version` | Print the version, then exit |
 
 ## On a NAS or server
 
-Start romance with `-server`, then open its address in a browser.
+Download the Linux file from the [latest release](https://github.com/adthing/romance/releases/latest):
+`linux-amd64` for Intel and AMD processors, `linux-arm64` for ARM. Unpack it, start `./romance`
+with `-server`, then open its address in a browser.
 
 **There is no login.** By default only the computer running romance can connect. To open it
 to your network, set `listen` to `"0.0.0.0:8080"`. Anyone who can reach that address can then
@@ -52,8 +55,15 @@ If your card is in another computer than the one running romance, export to
 - Your ROMs can be on a server: set `library` to the shared folder. Your choices are kept on
   the computer running romance. Never let two copies use one data folder.
 - The log is `romance.log` in the data folder. With `-server` it only goes to the terminal.
-- The Mac and Windows apps are untested and aren't signed. The first time, the system may ask
-  you to allow them.
+- The Mac and Windows apps are untested.
+
+### Allow the app
+
+The Windows app isn't signed, so Windows may block it the first time. If a blue window says
+Windows protected your PC, choose **More info**, then **Run anyway**. Only do this for one you
+downloaded from the [releases page](https://github.com/adthing/romance/releases).
+
+To check a download, compare its SHA-256 with the one in `SHA256SUMS` on the same page.
 
 ## Delete data
 
