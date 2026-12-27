@@ -87,12 +87,17 @@ func openWindow(url string) error {
 }
 
 // logToFile keeps the log in the data folder: a desktop app has no terminal.
-func logToFile(dataDir string) {
+// The function it returns closes the file.
+func logToFile(dataDir string) func() {
 	f, err := os.OpenFile(filepath.Join(dataDir, "romance.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		log.Print("can't keep a log file: ", err)
-		return
+		return func() {}
 	}
 	// The file comes first: without a terminal, writing to stderr can fail.
 	log.SetOutput(io.MultiWriter(f, os.Stderr))
+	return func() {
+		log.SetOutput(os.Stderr)
+		f.Close()
+	}
 }

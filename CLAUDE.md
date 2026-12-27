@@ -23,7 +23,8 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
   `gamelist.xml` is the one exception: it is merged, keeping the user's edits.
 - **Never rename an exported ROM file.** Save files are matched by its name.
 - **Never delete candidates or history.** Users can return to any past choice.
-  Scraping may fill an empty choice but never replace one.
+  Scraping may fill an empty choice but never replace one. The one exception is
+  Delete data on the Settings page, which the user previews and confirms.
 - **Never expose credentials** in saved files, pages, logs or errors.
   ScreenScraper puts them in its image links, so `stripKeys` runs before saving. The Settings page
   says only whether a key is saved, never its value.
@@ -45,6 +46,7 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 - `internal/scrape`: `Scraper` interface, sources, name matching, batches
 - `internal/export`: presets, users' own frontends (`layout.go`), planning (`plan.go`), copying (`apply.go`), card
   identity and manifest (`card.go`)
+- `internal/cleanup`: what Delete data on the Settings page would delete
 - `internal/jobs`: background work and progress
 - `internal/web`: handlers, templates, CSS
 
@@ -104,6 +106,8 @@ card blocks. Follow these rules when you add or change a page.
 - An unreadable or unmounted library must not look like deleted games.
 - A missing or broken frontend file (`Preset.Problem`) must stop an export, never
   look like an empty one, and never make a device form fall back to another choice.
+- A new file or folder in the data folder must be added to `owned` in
+  `internal/cleanup`, or "All romance data" leaves it behind.
 - `ErrStop` ends a source for the rest of a batch: use it for quotas and bad
   keys, not for one failed game.
 

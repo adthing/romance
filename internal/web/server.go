@@ -41,6 +41,7 @@ type Server struct {
 	Export *export.Exporter
 	Jobs   *jobs.Manager
 	Quit   func() // stops romance; nil unless it runs as a desktop app
+	Reset  func() // deletes everything in the data folder and starts again
 
 	pages map[string]*template.Template
 }
@@ -225,6 +226,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /settings", s.settings)
 	m.HandleFunc("POST /settings", s.saveSettings)
 	m.HandleFunc("POST /settings/keys/{source}", s.saveKeys)
+	m.HandleFunc("GET /settings/delete/{what}", s.previewDelete)
+	m.HandleFunc("POST /settings/delete/{what}", s.delete)
 	m.HandleFunc("GET /theme.css", s.theme)
 	m.HandleFunc("GET /app/id", s.appID)
 	if s.Quit != nil {

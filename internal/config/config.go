@@ -43,6 +43,9 @@ type Config struct {
 	Warnings []string `toml:"-"`
 }
 
+// DefaultListen is the address used unless config.toml or -listen has another.
+const DefaultListen = "127.0.0.1:8080"
+
 const template = `# romance configuration. Restart romance after editing this file by hand.
 # Keys can also be set on the Settings page.
 
@@ -144,7 +147,7 @@ func Load(dataDir, library string) (*Config, error) {
 		c.Library = library
 	}
 	if c.Listen == "" {
-		c.Listen = "127.0.0.1:8080"
+		c.Listen = DefaultListen
 	}
 	if c.Library != "" {
 		c.Library = expand(c.Library)

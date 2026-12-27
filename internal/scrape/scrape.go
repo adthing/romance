@@ -111,6 +111,36 @@ func (m *Manager) UseKeys(c *config.Config) {
 	}
 }
 
+// ClearCache deletes the lists that sources downloaded, on disk and in memory.
+func (m *Manager) ClearCache() error {
+	busy := errors.New("a search is using these files. Try again when it finishes")
+	for _, s := range m.scrapers {
+		switch s := s.(type) {
+		case *launchBox:
+			select {
+			case s.busy <- struct{}{}:
+				defer func() { <-s.busy }()
+			default:
+				return busy
+			}
+			s.info, s.failed = launchBoxInfo{}, time.Time{}
+			clear(s.loaded)
+		case *libretro:
+			if !s.mu.TryLock() {
+				return busy
+			}
+			defer s.mu.Unlock()
+			clear(s.index)
+		}
+	}
+	root, err := os.OpenRoot(m.cfg.DataDir)
+	if err != nil {
+		return errors.New("can't open the data folder")
+	}
+	defer root.Close()
+	return root.RemoveAll("cache")
+}
+
 func (m *Manager) Scrapers() []Scraper { return m.scrapers }
 
 func (m *Manager) Scraper(id string) (Scraper, bool) {
