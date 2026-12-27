@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"romance/internal/cleanup"
 	"romance/internal/config"
 	"romance/internal/export"
 	"romance/internal/jobs"
@@ -39,7 +40,11 @@ func main() {
 			fmt.Println("romance reloaded")
 		}
 	} else if err == nil {
-		err = run(*data, *lib, *addr, *socket, !*server)
+		err = run(*data, *lib, *addr, *socket, !*server, false)
+		for errors.Is(err, errReset) {
+			os.Setenv(reloadedEnv, "1") // the window is still there
+			err = run(*data, *lib, *addr, *socket, !*server, true)
+		}
 		if errors.Is(err, errReload) {
 			os.Setenv(reloadedEnv, "1")
 			err = syscall.Exec(exe, os.Args, os.Environ()) // returns only on failure
@@ -54,11 +59,21 @@ func main() {
 	}
 }
 
-func run(data, lib, addr, socket string, app bool) error {
+// errReset asks main to run again with an empty data folder.
+var errReset = errors.New("reset")
+
+// run is romance from start to stop. With reset, it first deletes everything
+// in the data folder: nothing else is using the folder at that point.
+func run(data, lib, addr, socket string, app, reset bool) error {
+	var problems []string
+	if reset {
+		problems = cleanup.DeleteEverything(data)
+	}
 	cfg, err := config.Load(data, lib)
 	if err != nil {
 		return err
 	}
+	cfg.Warnings = append(cfg.Warnings, problems...)
 	if addr != "" {
 		cfg.Listen = addr
 	}
@@ -70,7 +85,7 @@ func run(data, lib, addr, socket string, app bool) error {
 	}
 	defer ln.Close()
 	if app {
-		logToFile(cfg.DataDir)
+		defer logToFile(cfg.DataDir)()
 	}
 	for _, w := range cfg.Warnings {
 		log.Print("warning: ", w)
@@ -82,6 +97,13 @@ func run(data, lib, addr, socket string, app bool) error {
 	l := library.New(cfg, st)
 	j := jobs.New()
 	s := &web.Server{Cfg: cfg, St: st, Lib: l, Jobs: j, Scrape: scrape.New(cfg, st, l.Abs), Export: &export.Exporter{Cfg: cfg, St: st, Abs: l.Abs}}
+	again := make(chan struct{}, 1)
+	s.Reset = func() {
+		select {
+		case again <- struct{}{}:
+		default: // already asked
+		}
+	}
 	quit := make(chan struct{}, 1)
 	if app {
 		s.Quit = func() {
@@ -130,12 +152,16 @@ func run(data, lib, addr, socket string, app bool) error {
 	case <-quit:
 	case <-reload:
 		result = errReload
+	case <-again:
+		result = errReset
 	}
 	stop() // a second Ctrl-C quits at once
 	log.Print("stopping")
 	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	srv.Shutdown(sctx)
+	if srv.Shutdown(sctx) != nil {
+		srv.Close() // ends searches that are still going
+	}
 	j.Shutdown()
 	return result
 }

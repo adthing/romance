@@ -1,0 +1,21 @@
+{{define "content"}}
+<h1>{{.Heading}}</h1>
+{{range .P.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
+{{if .P.Items}}<section class="panel">
+  <dl class="totals">
+    <div><dt>{{.Counted}}</dt><dd>{{.Count}}</dd></div>
+    <div class="is-over"><dt>To delete</dt><dd>{{plural .P.Files .File .FilesWord}}, {{size .P.Size}}</dd></div>
+  </dl>
+  <p>{{.Help}}</p>
+  <form method="post" action="/settings/delete/{{.What}}"><input type="hidden" name="token" value="{{.P.Token}}">
+    <label class="confirm"><input type="checkbox" name="confirm" value="1" required> {{.Confirm}}</label>
+    <div class="actions"><button class="danger">{{.Button}}</button> <a class="button" href="/settings">Cancel</a></div>
+  </form>
+</section>
+<section class="panel"><h2>What will be deleted</h2>
+<ul class="rows">{{range .P.Items}}<li><span class="set-name"><span>{{.Name}}</span>{{with .Note}} <span class="muted">{{.}}</span>{{end}} <span class="path muted">{{.Path}}</span></span> <span class="count">{{if $.ShowFiles}}{{plural .Files "file" "files"}}, {{end}}{{size .Size}}</span></li>{{end}}</ul></section>
+{{with .P.Kept}}<section class="panel"><h2>What stays in the data folder</h2>
+<p class="muted">romance didn't put these there.</p>
+<ul class="ops">{{range .}}<li class="path">{{.}}</li>{{end}}</ul></section>{{end}}
+{{else}}<p>Nothing to delete. <a href="/settings">Back to Settings</a></p>{{end}}
+{{end}}

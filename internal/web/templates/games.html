@@ -48,7 +48,7 @@
       {{end}}
     </div>
     {{if .Games}}
-    {{if eq .Filter.Show "missing"}}<p class="notice">The last scan didn't find these files. Your choices are kept, and come back with the file. If a whole drive is missing, connect it and scan again.</p>{{end}}
+    {{if eq .Filter.Show "missing"}}<p class="notice">The last scan didn't find these files. Your choices are kept, and come back with the file. If a whole drive is missing, connect it and scan again. If they are gone for good, you can <a href="/settings/delete/missing">delete what romance kept</a>.</p>{{end}}
     <ul class="grid">
     {{range .Games}}<li class="card">
       <a href="/games/{{.ID}}">{{template "cover" .}}<span class="cover-tags">{{if .Review}}<span class="tag tag-new">New choices</span>{{end}}{{if .Warnings}}<span class="tag tag-warn">Warning</span>{{end}}</span><span class="card-title" title="{{.Title}}">{{name .Title}}</span></a>

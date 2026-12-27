@@ -1107,7 +1107,13 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		}
 		sources = append(sources, row)
 	}
-	s.render(w, r, "settings", "Settings", map[string]any{"Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Cfg": s.Cfg, "Themes": s.themes(),
+	missing := 0
+	for _, g := range s.St.Games() {
+		if g.Missing {
+			missing++
+		}
+	}
+	s.render(w, r, "settings", "Settings", map[string]any{"Missing": missing, "Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Cfg": s.Cfg, "Themes": s.themes(),
 		"Theme": s.St.Settings().Theme, "ThemesDir": s.St.ThemesDir(), "Report": s.Lib.Report()})
 }
 

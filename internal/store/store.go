@@ -241,6 +241,67 @@ func (s *Store) UpdateGame(id string, fn func(*Game) error) (*Game, error) {
 	return n, s.putLocked(n)
 }
 
+// ArtPath is the folder holding a game's images, inside the data folder.
+func ArtPath(id string) (string, error) {
+	if len(id) < 3 || strings.ContainsAny(id, `/\.:`) { // a file edited by hand
+		return "", fmt.Errorf("a saved game has a damaged ID: %q", id)
+	}
+	return "art/" + id[:2] + "/" + id, nil
+}
+
+// DeleteMissing forgets missing games: their images, choices, history and
+// places in sets. Games that aren't missing are left alone. This is only for
+// when the user asks for it, after seeing the list.
+func (s *Store) DeleteMissing(ids []string) (int, error) {
+	root, err := os.OpenRoot(s.dir)
+	if err != nil {
+		return 0, err
+	}
+	defer root.Close()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	drop := map[string]bool{}
+	for _, id := range ids {
+		if g := s.games[id]; g != nil && g.Missing {
+			drop[id] = true
+		}
+	}
+	// A game's own file goes last, so that a failure can be tried again.
+	gone := func(id string) bool { return drop[id] }
+	for id, c := range s.sets {
+		if !slices.ContainsFunc(c.Games, gone) && !slices.ContainsFunc(c.Excluded, gone) {
+			continue
+		}
+		n := *c
+		n.Games = slices.DeleteFunc(slices.Clone(c.Games), gone)
+		n.Excluded = slices.DeleteFunc(slices.Clone(c.Excluded), gone)
+		if err := WriteJSON(filepath.Join(s.dir, "sets", id+".json"), n); err != nil {
+			return 0, fmt.Errorf("saving set %s: %w", c.Name, err)
+		}
+		s.sets[id] = &n
+	}
+	done := 0
+	for id := range drop {
+		art, err := ArtPath(id)
+		if err == nil {
+			err = root.RemoveAll(art)
+		}
+		if err == nil {
+			err = root.Remove("games/" + id[:2] + "/" + id + ".json")
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return done, fmt.Errorf("deleting %s: %w", s.games[id].Title(), err)
+		}
+		// These fail while other games use the folders.
+		root.Remove("art/" + id[:2])
+		root.Remove("games/" + id[:2])
+		delete(s.games, id)
+		s.sorted = nil
+		done++
+	}
+	return done, nil
+}
+
 func (s *Store) Sets() []*Set {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

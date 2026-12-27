@@ -54,6 +54,22 @@ may ask you to allow them.
   kept on the computer running romance. Never let two copies use one data folder.
 - The log is `romance.log` in the data folder. With `-server` it only goes to the terminal.
 
+### Deleting data
+
+romance keeps your choices and artwork when a ROM disappears, in case it comes back.
+**Delete data** on the Settings page removes what you no longer want. Each action
+first lists what it would delete, and asks you to confirm:
+
+- **Missing game data**: the artwork, choices and history romance kept for games whose
+  files are already gone.
+- **Cached files**: the lists downloaded from LaunchBox and libretro. romance gets them
+  again when it needs them.
+- **All romance data**: everything, including `config.toml` with your keys, and your own
+  frontends and themes. romance then starts again as if new. Files in the data folder
+  that aren't romance's stay.
+
+None of these touch your ROMs or your cards.
+
 ## Your ROM folder
 
 Both layouts work, with or without a `Roms` folder on top:

@@ -141,6 +141,8 @@ h2 .tags { font-size: .9em; }
 .in-use { color: var(--accent); font-weight: 600; padding: .4rem 0; }
 .texts { display: grid; gap: .75rem; }
 .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: .3rem 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.confirm { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: center; margin-bottom: .75rem; }
 .rows { margin-bottom: 1rem; }
 .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .rows a:not(.button) { text-decoration: none; }

@@ -19,4 +19,11 @@
 <label class="field">Style <select name="theme"><option value="">GameCube</option>{{range .Themes}}<option value="{{.File}}" {{if eq .File $.Theme}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <p class="muted">GameCube, PS1, PS2, Xbox and Wii are built in. Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>; a file called <code>ps1.css</code>, <code>ps2.css</code>, <code>xbox.css</code> or <code>wii.css</code> replaces that built-in style. The README lists the variables and class names you can use.</p>
 <button>Save</button></form>
+<section class="panel"><h2>Delete data</h2>
+<p class="muted">You see what would be deleted before you confirm. Your ROMs and cards are never touched.</p>
+<ul class="rows">
+<li><span class="set-name"><strong>Missing game data</strong> <span class="muted">{{if .Missing}}What romance kept about {{plural .Missing "game whose file is" "games whose files are"}} gone{{else}}No files are missing{{end}}</span></span>{{if .Missing}} <a class="button danger" href="/settings/delete/missing">Preview<span class="sr-only"> deleting missing game data</span></a>{{end}}</li>
+<li><span class="set-name"><strong>Cached files</strong> <span class="muted">Lists from LaunchBox and libretro, downloaded again when needed</span></span> <a class="button danger" href="/settings/delete/cache">Preview<span class="sr-only"> deleting cached files</span></a></li>
+<li><span class="set-name"><strong>All romance data</strong> <span class="muted">Every choice, image, set, device, setting and key</span></span> <a class="button danger" href="/settings/delete/everything">Preview<span class="sr-only"> deleting all romance data</span></a></li>
+</ul></section>
 {{end}}

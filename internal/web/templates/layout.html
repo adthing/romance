@@ -6,19 +6,20 @@
 <title>{{.Title}} · romance</title>
 <link rel="icon" href="/static/icon.svg">
 <link rel="stylesheet" href="/static/app.css">
+{{if eq .Nav "restarting"}}<meta http-equiv="refresh" content="4;url=/settings">{{end}}
 {{if .Theme}}<link rel="stylesheet" href="/theme.css">{{end}}
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body class="page-{{.Nav}}">
 <header class="topbar">
-  {{if eq .Nav "stopped"}}<span class="brand">romance</span>{{else}}<a class="brand" href="/">romance</a>
+  {{if or (eq .Nav "stopped") (eq .Nav "restarting")}}<span class="brand">romance</span>{{else}}<a class="brand" href="/">romance</a>
   <nav class="nav">
     <a href="/" {{if or (eq .Nav "games") (eq .Nav "game") (eq .Nav "covers")}}aria-current="page"{{end}}>Games</a>
     <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
     <a href="/devices" {{if or (eq .Nav "devices") (eq .Nav "device") (eq .Nav "preview") (eq .Nav "frontends") (eq .Nav "frontend")}}aria-current="page"{{end}}>Devices</a>
     <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>
-    <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
+    <a href="/settings" {{if or (eq .Nav "settings") (eq .Nav "delete")}}aria-current="page"{{end}}>Settings</a>
   </nav>
   {{if .App}}<form class="quit" method="post" action="/quit"><button>Quit</button></form>{{end}}{{end}}
 </header>

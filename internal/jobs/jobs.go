@@ -140,6 +140,22 @@ func (m *Manager) Start(key, title string, fn func(context.Context, Handle) erro
 	return j.ID, nil
 }
 
+// ErrActive means something is running that must finish first.
+var ErrActive = errors.New("romance is busy. Wait until it finishes, or stop it in Activity, then try again")
+
+// Exclusive runs fn while no job is running, and keeps new ones from starting
+// until it returns. fn must be quick and must not use the Manager.
+func (m *Manager) Exclusive(fn func() error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, j := range m.list {
+		if j.State == Running {
+			return ErrActive
+		}
+	}
+	return fn()
+}
+
 func (m *Manager) snapshot(j *job) Status {
 	s := j.Status
 	s.Problems = append([]string(nil), s.Problems...)
