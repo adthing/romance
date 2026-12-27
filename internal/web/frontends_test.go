@@ -1,6 +1,9 @@
 package web
 
 import (
+	"bytes"
+	"mime/multipart"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -22,7 +25,7 @@ func TestFrontends(t *testing.T) {
 	}
 	page := func(p string) string { return do(h, "GET", p, nil).Body.String() }
 
-	to := where(url.Values{"name": {"My <b>Pad"}, "start": {"esde"}}, "/frontends")
+	to := where(url.Values{"name": {"My <b>Pad"}, "start": {"esde"}, "form": {"frontend"}}, "/frontends")
 	if !strings.HasPrefix(to, "/frontends/my-b-pad?ok=") {
 		t.Fatal(to)
 	}
@@ -33,7 +36,7 @@ func TestFrontends(t *testing.T) {
 			t.Errorf("the page lacks %q", want)
 		}
 	}
-	if to := where(url.Values{"name": {"my <B>pad"}}, "/frontends"); !strings.Contains(page(to), "already a frontend called") {
+	if to := where(url.Values{"name": {"my <B>pad"}, "form": {"frontend"}}, "/frontends"); !strings.Contains(page(to), "already a frontend called") {
 		t.Error(to)
 	}
 
@@ -88,8 +91,9 @@ func TestFrontends(t *testing.T) {
 		if to := where(url.Values{"name": {"F"}, "path": {card}, "preset": {"custom:my-b-pad"}}, "/devices"); !strings.Contains(to, "field=preset") {
 			t.Error("a new device can use it:", to)
 		}
-		page("/devices")
-		page("/frontends")
+		if b := page("/export"); !strings.Contains(b, ">E<") {
+			t.Errorf("%s: %s", what, b)
+		}
 	}
 	os.WriteFile(file, []byte("name = ["), 0o600)
 	check("broken")
@@ -101,10 +105,90 @@ func TestFrontends(t *testing.T) {
 
 	s.St.UpdateDevice(strings.TrimPrefix(dev, "/devices/"), func(d *store.Device) error { d.Preset = "nextui"; return nil })
 	os.WriteFile(file, []byte("name = 'Pad'\n[systems]\ngb = 'GB'\n"), 0o600)
-	if to := where(nil, at+"/delete"); !strings.HasPrefix(to, "/frontends?ok=") {
+	if to := where(nil, at+"/delete"); !strings.HasPrefix(to, "/export?ok=") {
 		t.Error(to)
 	}
 	if to := where(nil, at+"/delete"); !strings.Contains(to, "error=") {
 		t.Error(to)
+	}
+}
+
+func TestImportFrontend(t *testing.T) {
+	s, h := newServer(t)
+	send := func(name, content string) string {
+		t.Helper()
+		var b bytes.Buffer
+		m := multipart.NewWriter(&b)
+		if name != "" {
+			f, _ := m.CreateFormFile("file", name)
+			f.Write([]byte(content))
+		}
+		m.Close()
+		r := httptest.NewRequest("POST", "/export/import", &b)
+		r.Host = "localhost:8080"
+		r.Header.Set("Content-Type", m.FormDataContentType())
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 303 {
+			t.Fatal(name, w.Code)
+		}
+		return w.Header().Get("Location")
+	}
+	page := func(p string) string { return do(h, "GET", p, nil).Body.String() }
+
+	const shared = "# from a friend\nname = 'Import'\nroms = 'Games'\n[systems]\ngb = 'GB'\n"
+	if to := send("x.toml", shared); !strings.HasPrefix(to, "/frontends/import?ok=") {
+		t.Fatal(to)
+	}
+	w := do(h, "GET", "/frontends/import.toml", nil)
+	if w.Body.String() != shared || !strings.Contains(w.Header().Get("Content-Disposition"), `"import.toml"`) {
+		t.Error("the file changed:", w.Header(), w.Body)
+	}
+	if b := page("/export"); !strings.Contains(b, "Console folders in Games, no artwork") || !strings.Contains(b, `href="/frontends/built-in/nextui"`) {
+		t.Error(b)
+	}
+	for _, x := range [][3]string{
+		{"x.toml", shared, "already a frontend called"},
+		{"x.toml", "name = 'nextui'\n[systems]\ngb = 'GB'\n", "already a frontend called"},
+		{"<b>.toml", "name = [", "&lt;b&gt;.toml has a mistake on line 1"},
+		{"x.toml", "name = 'Y'\n[systems]\ngb = '../x'\n", "“systems.gb”"},
+		{"x.toml", "name = 'Y'\n#" + strings.Repeat("x", 1<<20), "up to 1 MB"},
+		{"x.txt", shared, "choose a .toml file"},
+		{"", "", "choose a .toml file"},
+	} {
+		b := page(send(x[0], x[1]))
+		if !strings.Contains(strings.ToLower(b), strings.ToLower(x[2])) || strings.Count(b, `role="alert"`) != 1 || !strings.Contains(b, `id="file-error"`) {
+			t.Errorf("%s: %s", x[2], b)
+		}
+	}
+	if fs, _ := os.ReadDir(s.St.FrontendsDir()); len(fs) != 1 {
+		t.Error("a refused file was saved:", fs)
+	}
+	for _, p := range []string{"/frontends/none.toml", "/frontends/..%2Fconfig.toml", "/frontends/built-in/none", "/frontends/built-in/custom:import"} {
+		if w := do(h, "GET", p, nil); w.Code != 303 {
+			t.Error(p, w.Code)
+		}
+	}
+	for _, p := range []string{"/devices", "/frontends"} {
+		if to := do(h, "GET", p, nil).Header().Get("Location"); to != "/export" {
+			t.Error(p, to)
+		}
+	}
+}
+
+func TestBuiltInFrontends(t *testing.T) {
+	_, h := newServer(t)
+	for id, want := range map[string][]string{
+		"nextui": {"Roms/Game Boy (GB)/&lt;script&gt;x.gb", "Roms/Game Boy (GB)/.media/&lt;script&gt;x.png"},
+		"minui":  {"Roms/Game Boy (GB)/.res/&lt;script&gt;x.gb.png", "300 pixels wide"},
+		"esde":   {"ROMs/gb/&lt;script&gt;x.gb", "ES-DE/downloaded_media/gb/covers/&lt;script&gt;x.jpg", "gamelist.xml"},
+		"cocoon": {"tried on a real device", "Link the ES-DE folder"},
+	} {
+		b := do(h, "GET", "/frontends/built-in/"+id, nil).Body.String()
+		for _, x := range want {
+			if !strings.Contains(b, x) {
+				t.Errorf("%s lacks %q: %s", id, x, b)
+			}
+		}
 	}
 }

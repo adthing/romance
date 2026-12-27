@@ -220,8 +220,7 @@ func (pl *planner) run(games []*store.Game) error {
 			bySystem[g.System] = append(bySystem[g.System], g)
 			for _, k := range store.ArtKinds {
 				if a := g.Pick(k); a != nil {
-					name := strings.TrimSuffix(path.Base(g.Launch), path.Ext(g.Launch))
-					pl.addArt(g, a, path.Join("ES-DE", "downloaded_media", folder, esdeMedia[k], subfolder(g), name+path.Ext(a.File)))
+					pl.addArt(g, a, pl.preset.artDest(g, k, folder, path.Ext(a.File)))
 				}
 			}
 			continue
@@ -230,8 +229,10 @@ func (pl *planner) run(games []*store.Game) error {
 		if a == nil && pl.d.ArtKind != store.BoxArt {
 			a = g.Pick(store.BoxArt)
 		}
-		if a != nil && !strings.HasSuffix(strings.ToLower(g.Path), ".p8.png") { // these are their own picture
-			pl.addArt(g, a, path.Join(pl.preset.romDir, pl.preset.art(g, folder, subfolder(g))))
+		if a != nil {
+			if dest := pl.preset.artDest(g, a.Kind, folder, ".png"); dest != "" {
+				pl.addArt(g, a, dest)
+			}
 		}
 	}
 	if pl.preset.esde {
@@ -256,7 +257,7 @@ func (pl *planner) addLayoutArt(g *store.Game, l *Layout, folder string, gone bo
 	if a == nil || l.Art == "" {
 		return
 	}
-	dest := l.artPath(g, folder, pl.preset.artExt(a))
+	dest := pl.preset.artDest(g, a.Kind, folder, pl.preset.artExt(a))
 	if gone {
 		if _, taken := pl.want[key(dest)]; !taken {
 			pl.want[key(dest)] = g.Title()

@@ -1,6 +1,7 @@
 package export
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"slices"
@@ -114,6 +115,83 @@ func (p Preset) dest(g *store.Game, folder, file string) string {
 		rel = path.Join(parent, path.Base(g.Launch), inside)
 	}
 	return path.Join(p.romDir, folder, rel)
+}
+
+// artDest maps a game's picture onto the card. It is empty if this frontend
+// takes none for the game. Only ES-DE keeps each kind of artwork apart.
+func (p Preset) artDest(g *store.Game, kind, folder, ext string) string {
+	switch {
+	case p.layout != nil:
+		if p.layout.Art == "" {
+			return ""
+		}
+		return p.layout.artPath(g, folder, ext)
+	case p.esde:
+		name := strings.TrimSuffix(path.Base(g.Launch), path.Ext(g.Launch))
+		return path.Join("ES-DE", "downloaded_media", folder, esdeMedia[kind], subfolder(g), name+ext)
+	case strings.HasSuffix(strings.ToLower(g.Path), ".p8.png"): // these are their own picture
+		return ""
+	}
+	return path.Join(p.romDir, p.art(g, folder, subfolder(g)))
+}
+
+// Folder names the console folder a game goes in on an empty card, or "" if
+// the frontend has none for its console.
+func (p Preset) Folder(g *store.Game) string { return p.folder(g, nil) }
+
+// Example returns where a game and its box art would go on an empty card. Both
+// are empty if the frontend has no folder for its console.
+func (p Preset) Example(g *store.Game) (rom, art string) {
+	folder := p.Folder(g)
+	if folder == "" {
+		return "", ""
+	}
+	return p.dest(g, folder, g.Launch), p.artDest(g, store.BoxArt, folder, p.artExt(g.Pick(store.BoxArt)))
+}
+
+// Summary says in one line where ROMs and artwork go.
+func (p Preset) Summary() string {
+	if p.layout == nil {
+		return p.Note
+	}
+	s := "Console folders at the top of the card"
+	if p.romDir != "" {
+		s = "Console folders in " + p.romDir
+	}
+	if p.layout.Art == "" {
+		return s + ", no artwork"
+	}
+	return s + ", artwork in " + p.layout.Art
+}
+
+// Fact is one thing to know about how a frontend's export works.
+type Fact struct{ Label, Text string }
+
+// Facts explains how a built-in frontend's export works.
+func (p Preset) Facts() (out []Fact) {
+	add := func(label, text string) { out = append(out, Fact{label, text}) }
+	if p.tagged {
+		add("ROMs", "In "+p.romDir+", with a folder for each console. The short name in brackets tells "+p.Name+" which emulator to use. If the card already has a folder with that short name, romance uses it.")
+	} else {
+		add("ROMs", "In "+p.romDir+", with a folder for each console.")
+	}
+	if p.esde {
+		add("Games in a folder", "The folder is named after the file that starts the game, so it shows as one game.")
+	}
+	add("File names", "Never changed, because save files are matched by name.")
+	switch {
+	case p.esde:
+		add("Artwork", "Every kind you have chosen, in the format it was downloaded in.")
+		add("Game details", "Written to gamelist.xml. Missing details are filled in, and your own edits are kept.")
+	case p.artWidth > 0:
+		add("Artwork", fmt.Sprintf("One picture for each game, as a PNG %d pixels wide. You choose the kind on the device.", p.artWidth))
+	default:
+		add("Artwork", "One picture for each game, as a PNG in its original size. You choose the kind on the device.")
+	}
+	if p.ID == "cocoon" {
+		add("In Cocoon", "Link the ES-DE folder in Cocoon's settings.")
+	}
+	return out
 }
 
 func subfolder(g *store.Game) string {

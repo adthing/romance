@@ -1,0 +1,14 @@
+{{define "consoles"}}<dl class="how">{{range .}}<dt>{{.Name}}</dt><dd class="path">{{.Folder}}</dd>{{end}}</dl>{{end}}
+
+{{define "content"}}
+<h1>{{.P.Name}}</h1>
+<p class="muted">Built in. {{template "used-by" .UsedBy}}.</p>
+{{if .P.Untested}}<p class="notice notice-warn">This frontend's export hasn't been tried on a real device.</p>{{end}}
+{{template "examples" .Examples}}
+<section class="panel"><h2>How it works</h2>
+<dl class="how">{{range .P.Facts}}<dt>{{.Label}}</dt><dd>{{.Text}}</dd>{{end}}</dl></section>
+<section class="panel"><h2>Console folders</h2>
+{{with .Here}}{{template "consoles" .}}{{end}}
+<details class="group" {{if not .Here}}open{{end}}><summary>Consoles you have no games for <span class="count">{{len .Others}}</span></summary>
+{{template "consoles" .Others}}</details></section>
+{{end}}
