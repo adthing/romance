@@ -46,7 +46,7 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
   issues (`check.go`)
 - `internal/artwork`: checking and saving images and PDF manuals, converting images
 - `internal/scrape`: `Scraper` interface, sources, name matching, batches
-- `internal/export`: presets, users' own frontends (`layout.go`), planning (`plan.go`), copying (`apply.go`), card
+- `internal/export`: presets, users' own frontends (`layout.go`), planning (`plan.go`), copying (`apply.go`), zip downloads (`zip.go`), card
   identity and manifest (`card.go`)
 - `internal/cleanup`: what Delete data on the Settings page would delete
 - `internal/jobs`: background work and progress

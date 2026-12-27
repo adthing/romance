@@ -73,8 +73,8 @@ button:hover, .button:hover { border-color: var(--accent); }
 .field { display: grid; gap: .2rem; margin-bottom: .75rem; max-width: 480px; }
 [aria-invalid] { border: 2px solid var(--stop); }
 .field-error { color: var(--stop); font-weight: 600; }
-/* Some frontends take every kind of artwork, so there is nothing to choose. */
-form:has(option[data-all-art]:checked) .art-kind, form:not(:has(option[data-manuals]:checked)) .manuals { display: none; }
+/* Some frontends take every kind of artwork, so there is nothing to choose. A zip needs no card. */
+form:has(option[data-all-art]:checked) .art-kind, form:not(:has(option[data-manuals]:checked)) .manuals, form:has([name=zip][value="1"]:checked) .card-folder { display: none; }
 textarea { width: 100%; line-height: 1.5; resize: vertical; }
 .field.wide { max-width: 75ch; }
 .apart { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }

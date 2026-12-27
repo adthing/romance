@@ -881,14 +881,14 @@ func failed(r *http.Request) bool {
 	return r.FormValue("error") != "" && (r.Form.Has("name") || r.Form.Has("title"))
 }
 
-var deviceFields = []string{"name", "path", "preset", "art_kind", "manuals", "set"}
+var deviceFields = []string{"name", "zip", "path", "preset", "art_kind", "manuals", "set"}
 
 // typed returns the device to show in the form: d, unless saving just failed.
 func typed(r *http.Request, d *store.Device) *store.Device {
 	if !failed(r) {
 		return d
 	}
-	return &store.Device{Name: r.FormValue("name"), Path: r.FormValue("path"), Preset: r.FormValue("preset"),
+	return &store.Device{Name: r.FormValue("name"), Zip: r.FormValue("zip") != "", Path: r.FormValue("path"), Preset: r.FormValue("preset"),
 		ArtKind: r.FormValue("art_kind"), Manuals: r.FormValue("manuals") != "", Sets: r.Form["set"]}
 }
 
@@ -899,13 +899,15 @@ func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
 			return fieldError{"name", "give the device a name"}
 		}
 		p := strings.TrimSpace(r.FormValue("path"))
-		if p == "" {
+		d.Zip = r.FormValue("zip") != ""
+		switch {
+		case p == "" && !d.Zip:
 			return fieldError{"path", "enter the folder where the card is mounted"}
-		}
-		if p = filepath.Clean(p); !filepath.IsAbs(p) {
+		case p != "" && filepath.IsAbs(p):
+			d.Path = filepath.Clean(p)
+		case !d.Zip: // a zip doesn't use the path, and keeps the last good one
 			return fieldError{"path", "enter a full path, such as " + config.ExampleCard()}
 		}
-		d.Path = p
 		id := r.FormValue("preset")
 		if p := export.GetPreset(s.St.FrontendsDir(), id); id == "" || p.Problem != "" && id != d.Preset {
 			return fieldError{"preset", "this frontend can't be used. Choose another one"}
@@ -1078,6 +1080,12 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		{"Already on the card", "Identical files that romance didn't put there. It will never delete them.", export.Present, nil, nil, 0},
 	} {
 		if x.Ops = p.Of(x.Action); len(x.Ops) > 0 {
+			if d.Zip && x.Action == export.Add {
+				x.Title = "In the zip"
+			}
+			if d.Zip && x.Action == export.Conflict {
+				x.Title, x.Help = "Left out", "romance can't put these in the zip. To include one, fix what it says beside it."
+			}
 			if x.Action != export.Conflict && x.Action != export.Remove {
 				x.Systems, x.Hidden = bySystem(x.Ops, 500)
 			}
@@ -1102,7 +1110,11 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteDevice(w http.ResponseWriter, r *http.Request) {
-	back(w, r, "/export", "Device removed. Its card is untouched.", s.St.DeleteDevice(r.PathValue("id")))
+	ok := "Device removed. Its card is untouched."
+	if d, found := s.St.Device(r.PathValue("id")); found && d.Zip {
+		ok = "Device removed"
+	}
+	back(w, r, "/export", ok, s.St.DeleteDevice(r.PathValue("id")))
 }
 
 func (s *Server) activity(w http.ResponseWriter, r *http.Request) {

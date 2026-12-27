@@ -276,6 +276,7 @@ type Device struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
 	Path    string   `json:"path"`
+	Zip     bool     `json:"zip,omitempty"` // download a zip instead of writing to Path
 	Preset  string   `json:"preset"`
 	ArtKind string   `json:"art_kind"`
 	Manuals bool     `json:"manuals,omitempty"` // copy the chosen manuals too
