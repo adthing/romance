@@ -113,13 +113,26 @@ that aren't zipped. This finds obvious damage, not every bad copy.
 | libretro thumbnails | Covers, screenshots, title screens, logos | No |
 | LaunchBox | The same, with regions, and descriptions | No |
 | IGDB | Covers, screenshots, descriptions | Yes |
-| ScreenScraper | Covers, screenshots, title screens, logos, descriptions | Yes |
+| ScreenScraper | Covers, screenshots, title screens, logos, descriptions, manuals | Yes |
 | SteamGridDB | Covers and logos made by fans | Yes |
 
 Hasheous is sent hashes of your ROMs, and ScreenScraper also their names and sizes. LaunchBox
 downloads one list of about 110 MB on first use, then once a month if it changed.
 SteamGridDB covers are only chosen for you if Hasheous recognised the game and
 nothing else had a cover.
+
+### Manuals
+
+ScreenScraper has PDF manuals for many games. A search lists them on the game's page
+without downloading them: **Read** opens one, and **Use this** chooses it for export.
+You can also add your own PDF there, up to 100 MB.
+
+To get many at once, tick **Also download manuals** when you find artwork for several games. They
+are large and count towards your ScreenScraper quota. As with covers, one is chosen for you
+only if romance is sure of it, and never over a choice you made.
+
+PDFs in the `manuals` folders of ES-DE's `downloaded_media` are copied in when you scan
+your library, like the artwork there.
 
 ## Edit details
 
@@ -184,6 +197,10 @@ collection, which is a playlist shown on the device; romance doesn't create thos
 | ES-DE | `ROMs/gb` | `ES-DE/downloaded_media`, `gamelist.xml` |
 | Cocoon (untested) | same as ES-DE | same as ES-DE |
 
+To copy manuals too, tick **Include game manuals** on the device. The choice appears for
+ES-DE, Cocoon and your own frontends that have a place for them. ES-DE keeps them in
+`ES-DE/downloaded_media/gb/manuals`. Unticking it removes them from the card at the next export.
+
 The **Export** page lists your devices, then every frontend. Open a frontend to see
 where your own games would go, and its folder for each console.
 
@@ -205,10 +222,14 @@ and import it, or put it in that folder yourself. Saving on the page rewrites th
 - `roms`: the folder holding the console folders. ROM files always keep their
   names and subfolders, because save files depend on them.
 - `art`: where each picture goes, without `.png`. It can use `{system}` (the console's
-  folder), `{subfolder}`, `{name}` (the ROM's name) and `{file}` (with its extension).
+  folder), `{subfolder}`, `{name}` (the ROM's name), `{file}` (with its extension)
+  and `{launch}` (the name of the file that starts the game). `{name}` and `{launch}` differ only for
+  a game in a folder: `{name}` is the folder, `{launch}` its `.m3u` or `.cue`.
   Leave it out for no artwork.
 - `art_format`: `png`, or `original` to keep pictures as downloaded.
 - `art_width`: resize PNG pictures to this many pixels wide.
+- `manual`: where each PDF manual goes, without `.pdf`, written like `art`. Leave it out for
+  no manuals.
 - `gone`: what to do when a file romance copied is gone from the card. `leave` doesn't
   copy it again, for frontends that rename or move games. `copy` does.
 - `[systems]`: the folder for each console, by its ES-DE name. Games for consoles
@@ -223,6 +244,7 @@ name = "Cannoli"
 roms = "Roms"
 art = "Art/{system}/{name}"
 art_format = "png"
+manual = "Guides/{system}/{launch}/Manual"
 gone = "leave"
 
 [systems]
@@ -304,7 +326,8 @@ A theme loads after the default styles.
   `.edit` (the details form), `.fields` and `.rule` (short fields side by side),
   `.issues` (a type of issue and its games), `.issue` (what is wrong with one game), `.issue-scan`,
   `.quit` (the Quit button in the top bar), `.set-row` (a set, device, frontend or issue), `.folders` (a frontend's console folders),
-  `.part` (devices and frontends on the Export page), `.how` (how a built-in frontend works).
+  `.part` (devices and frontends on the Export page), `.how` (how a built-in frontend works),
+  `.manual-list` (a game's manuals), `.manuals` (the choice to include them on a device).
 - The space meter: `.blocks`, with `.used`, `.new` (about to be copied) and
   `.over` (doesn't fit) on its squares. Keep the three easy to tell apart.
 - `<body>` has `.page-games`, `.page-game`, `.page-sets` and so on.

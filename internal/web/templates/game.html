@@ -11,7 +11,7 @@
     {{with $g.Pick "meta"}}{{with .Meta}}<dl class="facts">{{with .Developer}}<div><dt>Developer</dt> <dd>{{.}}</dd></div>{{end}}{{with .Publisher}}<div><dt>Publisher</dt> <dd>{{.}}</dd></div>{{end}}{{with .Released}}<div><dt>Released</dt> <dd>{{.}}</dd></div>{{end}}{{with .Genre}}<div><dt>Genre</dt> <dd>{{.}}</dd></div>{{end}}{{with .Players}}<div><dt>Players</dt> <dd>{{.}}</dd></div>{{end}}{{with .Percent}}<div><dt>Rating</dt> <dd>{{.}}%</dd></div>{{end}}</dl>{{end}}{{end}}
     {{if .Sets}}<div class="chips"><span class="muted">Sets</span>
     {{range .Sets}}<form method="post" action="/sets/{{.ID}}/game"><input type="hidden" name="game" value="{{$g.ID}}"><input type="hidden" name="back" value="/games/{{$g.ID}}">{{if not .In}}<input type="hidden" name="in" value="1">{{end}}<button class="chip" aria-pressed="{{.In}}">{{.Name}}</button></form>{{end}}</div>{{end}}
-    <p><a class="button" href="#find">Find more choices</a> <a class="button" href="#details">Edit details</a></p>
+    <p>{{with $g.Pick "manual"}}<a class="button" href="/games/{{$g.ID}}/manual/{{.ID}}" target="_blank">Read manual</a> {{end}}<a class="button" href="#find">Find more choices</a> <a class="button" href="#details">Edit details</a></p>
   </div>
 </div>
 
@@ -50,6 +50,11 @@
     <datalist id="genres">{{range $.Genres}}<option value="{{.}}">{{end}}</datalist>
     <button>Save details</button>
   </form></details>
+  {{else if eq .Kind "manual"}}
+  <ul class="rows manual-list">{{range .Candidates}}<li>
+    <span>{{if $g.IsNew .}}<span class="tag tag-new">New</span> {{end}}<strong>{{.Title}}</strong> <span class="muted">{{source .Source}}{{with .Region}}, {{.}}{{end}}, {{with fileSize .}}{{.}}{{else}}not downloaded yet{{end}}</span></span>
+    <span class="row-end"><a class="button" href="/games/{{$g.ID}}/manual/{{.ID}}" target="_blank">Read<span class="sr-only"> {{.Title}}{{with .Region}}, {{.}}{{end}}</span></a> {{template "choose" dict "Game" $g "Kind" $k "ID" .ID}}</span>
+  </li>{{end}}</ul>
   {{else}}
   <ul class="options">{{range .Candidates}}<li class="option{{if and $k.Selected (eq .ID $k.Selected.ID)}} selected{{end}}">
     {{if $g.IsNew .}}<span class="tag tag-new">New</span>{{end}}<img src="/games/{{$g.ID}}/image/{{.ID}}" alt="{{.Title}}" loading="lazy">
@@ -73,10 +78,10 @@
   <button data-busy="Searching…">Search</button>
 </form>
 <form class="panel" method="post" action="/games/{{$g.ID}}/upload" enctype="multipart/form-data">
-  <h2>Add your own image</h2>
-  <label class="field">Type <select name="kind">{{range .ArtKinds}}<option value="{{.}}">{{kind .}}</option>{{end}}</select></label>
-  <label class="field">Image <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
-  <button>Add image</button>
+  <h2>Add your own image or manual</h2>
+  <label class="field">Type <select name="kind">{{range .ArtKinds}}<option value="{{.}}">{{kind .}}</option>{{end}}<option value="manual">Manual (PDF)</option></select></label>
+  <label class="field">File <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" required></label>
+  <button>Add file</button>
 </form>
 </div>
 
@@ -88,4 +93,4 @@
 </li>{{end}}</ul></details>{{end}}
 {{end}}
 
-{{define "choose"}}{{if and .Kind.Selected (eq .ID .Kind.Selected.ID)}}<span class="in-use">In use</span>{{else}}<form method="post" action="/games/{{.Game.ID}}/select"><input type="hidden" name="kind" value="{{.Kind.Kind}}"><input type="hidden" name="candidate" value="{{.ID}}"><button>Use this</button></form>{{end}}{{end}}
+{{define "choose"}}{{if and .Kind.Selected (eq .ID .Kind.Selected.ID)}}<span class="in-use">In use</span>{{else}}<form method="post" action="/games/{{.Game.ID}}/select"><input type="hidden" name="kind" value="{{.Kind.Kind}}"><input type="hidden" name="candidate" value="{{.ID}}"><button{{if eq .Kind.Kind "manual"}} data-busy="Downloading…"{{end}}>Use this</button></form>{{end}}{{end}}

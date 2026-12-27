@@ -214,10 +214,12 @@ func (pl *planner) run(games []*store.Game) error {
 		}
 		if l := pl.preset.layout; l != nil {
 			pl.addLayoutArt(g, l, folder, gone)
+			pl.addManual(g, folder, gone)
 			continue
 		}
 		if pl.preset.esde {
 			bySystem[g.System] = append(bySystem[g.System], g)
+			pl.addManual(g, folder, false)
 			for _, k := range store.ArtKinds {
 				if a := g.Pick(k); a != nil {
 					pl.addArt(g, a, pl.preset.artDest(g, k, folder, path.Ext(a.File)))
@@ -259,12 +261,39 @@ func (pl *planner) addLayoutArt(g *store.Game, l *Layout, folder string, gone bo
 	}
 	dest := pl.preset.artDest(g, a.Kind, folder, pl.preset.artExt(a))
 	if gone {
-		if _, taken := pl.want[key(dest)]; !taken {
-			pl.want[key(dest)] = g.Title()
-		}
+		pl.leave(g, dest)
 		return
 	}
 	pl.addArt(g, a, dest)
+}
+
+// leave keeps whatever is at dest, without exporting it.
+func (pl *planner) leave(g *store.Game, dest string) {
+	if _, taken := pl.want[key(dest)]; !taken {
+		pl.want[key(dest)] = g.Title()
+	}
+}
+
+// addManual adds the chosen manual, if the device wants them and its frontend
+// can show them. gone is as for addLayoutArt.
+func (pl *planner) addManual(g *store.Game, folder string, gone bool) {
+	a, dest := g.Pick(store.Manual), pl.preset.manualDest(g, folder)
+	if !pl.d.Manuals || a == nil || dest == "" {
+		return
+	}
+	if gone {
+		pl.leave(g, dest)
+		return
+	}
+	src := filepath.Join(pl.e.St.ArtDir(), filepath.FromSlash(a.File))
+	op := Op{Dest: dest, Game: g.Title(), GameID: g.ID, System: g.System, src: src, stamp: "manual|" + a.ID}
+	fi, err := os.Stat(src)
+	if a.File == "" || err != nil {
+		pl.keep(op, "the chosen manual isn't downloaded")
+		return
+	}
+	op.Size = fi.Size()
+	pl.add(op)
 }
 
 // warnUnsupported names the systems this frontend has no folder for, and says

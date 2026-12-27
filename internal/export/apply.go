@@ -184,7 +184,7 @@ func (c *card) put(ctx context.Context, m *manifest, o Op, progress func(int64))
 			var n int64
 			n, err = io.Copy(out, &reader{ctx, in, progress})
 			if err == nil && n != o.Size {
-				err = errors.New("the ROM changed while it was being copied")
+				err = errors.New("the file changed while it was being copied")
 			}
 		}
 		if err != nil {

@@ -14,7 +14,7 @@ import (
 	"romance/internal/systems"
 )
 
-var frontendFields = []string{"name", "roms", "art", "art_format", "art_width", "gone", "sum"}
+var frontendFields = []string{"name", "roms", "art", "art_format", "art_width", "manual", "gone", "sum"}
 
 // asField turns a problem with one setting into one shown at its field.
 func asField(err error) error {
@@ -135,7 +135,7 @@ type folderField struct {
 	ID, Name, Folder string
 }
 
-type example struct{ Title, ROM, Art string }
+type example struct{ Title, ROM, Art, Manual string }
 
 // examples shows where some games would go, preferring ones that differ: in a
 // subfolder, with several files, or for another console.
@@ -154,7 +154,7 @@ func examples(p export.Preset, games []*store.Game) (out []example) {
 		}
 		if rom, art := p.Example(g); rom != "" {
 			seen[kind] = true
-			out = append(out, example{g.Title(), rom, art})
+			out = append(out, example{g.Title(), rom, art, p.ManualExample(g)})
 		}
 		if len(out) == 4 {
 			break
@@ -162,8 +162,9 @@ func examples(p export.Preset, games []*store.Game) (out []example) {
 	}
 	if out == nil { // no games yet, so make one up
 		const f = "gba/My Game.gba"
-		if rom, art := p.Example(&store.Game{System: "gba", Folder: "gba", Path: f, Launch: f}); rom != "" {
-			out = append(out, example{"My Game", rom, art})
+		g := &store.Game{System: "gba", Folder: "gba", Path: f, Launch: f}
+		if rom, art := p.Example(g); rom != "" {
+			out = append(out, example{"My Game", rom, art, p.ManualExample(g)})
 		}
 	}
 	return out
@@ -192,7 +193,7 @@ func (s *Server) frontend(w http.ResponseWriter, r *http.Request) {
 	}
 	if failed(r) {
 		l = export.Layout{Name: r.FormValue("name"), ROMs: r.FormValue("roms"), Art: r.FormValue("art"), ArtFormat: r.FormValue("art_format"),
-			Gone: r.FormValue("gone"), Systems: map[string]string{}}
+			Manual: r.FormValue("manual"), Gone: r.FormValue("gone"), Systems: map[string]string{}}
 		for _, sys := range systems.All() {
 			l.Systems[sys.ID] = r.FormValue("systems." + sys.ID)
 		}
@@ -222,7 +223,7 @@ func (s *Server) updateFrontend(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	file := r.PathValue("file")
 	l := export.Layout{Name: r.FormValue("name"), ROMs: r.FormValue("roms"), Art: r.FormValue("art"), ArtFormat: r.FormValue("art_format"),
-		Gone: r.FormValue("gone"), Systems: map[string]string{}}
+		Manual: r.FormValue("manual"), Gone: r.FormValue("gone"), Systems: map[string]string{}}
 	fields := slices.Clone(frontendFields)
 	for _, sys := range systems.All() {
 		l.Systems[sys.ID] = r.FormValue("systems." + sys.ID)

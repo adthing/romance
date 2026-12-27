@@ -67,7 +67,7 @@ func GetPreset(dir, id string) Preset {
 	return Preset{ID: id, Name: "No frontend", Problem: "choose a frontend for this device"}
 }
 
-var esdeMedia = map[string]string{store.BoxArt: "covers", store.Screenshot: "screenshots", store.TitleShot: "titlescreens", store.Logo: "marquees"}
+var esdeMedia = map[string]string{store.BoxArt: "covers", store.Screenshot: "screenshots", store.TitleShot: "titlescreens", store.Logo: "marquees", store.Manual: "manuals"}
 
 // folder names the system folder on the card, reusing one with the same tag if
 // the card already has it. It is empty if the frontend has none for this system.
@@ -125,7 +125,7 @@ func (p Preset) artDest(g *store.Game, kind, folder, ext string) string {
 		if p.layout.Art == "" {
 			return ""
 		}
-		return p.layout.artPath(g, folder, ext)
+		return fill(p.layout.Art, g, folder, ext)
 	case p.esde:
 		name := strings.TrimSuffix(path.Base(g.Launch), path.Ext(g.Launch))
 		return path.Join("ES-DE", "downloaded_media", folder, esdeMedia[kind], subfolder(g), name+ext)
@@ -133,6 +133,30 @@ func (p Preset) artDest(g *store.Game, kind, folder, ext string) string {
 		return ""
 	}
 	return path.Join(p.romDir, p.art(g, folder, subfolder(g)))
+}
+
+// Manuals reports whether this frontend can show manuals.
+func (p Preset) Manuals() bool { return p.esde || p.layout != nil && p.layout.Manual != "" }
+
+// manualDest maps a game's manual onto the card, or is empty if this frontend
+// takes none.
+func (p Preset) manualDest(g *store.Game, folder string) string {
+	switch {
+	case !p.Manuals():
+		return ""
+	case p.layout != nil:
+		return fill(p.layout.Manual, g, folder, ".pdf")
+	}
+	return p.artDest(g, store.Manual, folder, ".pdf")
+}
+
+// ManualExample returns where a game's manual would go on an empty card, or "".
+func (p Preset) ManualExample(g *store.Game) string {
+	folder := p.Folder(g)
+	if folder == "" {
+		return ""
+	}
+	return p.manualDest(g, folder)
 }
 
 // Folder names the console folder a game goes in on an empty card, or "" if
@@ -159,9 +183,14 @@ func (p Preset) Summary() string {
 		s = "Console folders in " + p.romDir
 	}
 	if p.layout.Art == "" {
-		return s + ", no artwork"
+		s += ", no artwork"
+	} else {
+		s += ", artwork in " + p.layout.Art
 	}
-	return s + ", artwork in " + p.layout.Art
+	if p.layout.Manual != "" {
+		s += ", manuals in " + p.layout.Manual
+	}
+	return s
 }
 
 // Fact is one thing to know about how a frontend's export works.
@@ -182,6 +211,7 @@ func (p Preset) Facts() (out []Fact) {
 	switch {
 	case p.esde:
 		add("Artwork", "Every kind you have chosen, in the format it was downloaded in.")
+		add("Manuals", "The one you chose for each game, as a PDF, if the device includes game manuals.")
 		add("Game details", "Written to gamelist.xml. Missing details are filled in, and your own edits are kept.")
 	case p.artWidth > 0:
 		add("Artwork", fmt.Sprintf("One picture for each game, as a PNG %d pixels wide. You choose the kind on the device.", p.artWidth))

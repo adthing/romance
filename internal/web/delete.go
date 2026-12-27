@@ -37,7 +37,7 @@ func (s *Server) previewDelete(w http.ResponseWriter, r *http.Request) {
 	case "missing":
 		title = "Delete missing game data"
 		n := plural(len(p.Items), "game", "games")
-		d["Counted"], d["Count"], d["File"], d["FilesWord"], d["ShowFiles"] = "Missing", n, "image", "images", false
+		d["Counted"], d["Count"], d["ShowFiles"] = "Missing", n, false
 		d["Help"] = "No game files are deleted: these are already gone from your ROM folder. This deletes only what romance still has about them: artwork, choices, history and their places in your sets. If a file comes back later, it starts as a new game."
 		d["Confirm"], d["Button"] = "Delete this data for good. This can't be undone.", "Delete data for "+n
 	case "cache":

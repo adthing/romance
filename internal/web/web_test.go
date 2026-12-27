@@ -190,14 +190,14 @@ func TestFormsKeepWhatWasTyped(t *testing.T) {
 		}
 		return do(h, "GET", l, nil).Body.String()
 	}
-	bad := url.Values{"name": {"My <Brick>"}, "path": {"not/full"}, "preset": {"esde"}, "art_kind": {store.Logo}}
+	bad := url.Values{"name": {"My <Brick>"}, "path": {"not/full"}, "preset": {"esde"}, "art_kind": {store.Logo}, "manuals": {"1"}}
 	d, err := s.St.UpdateDevice("", func(d *store.Device) error { d.Name, d.Path, d.Preset = "Saved", "/x", "nextui"; return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, to := range []string{"/devices", "/devices/" + d.ID} {
 		b := follow(to, bad)
-		for _, want := range []string{`value="My &lt;Brick&gt;"`, `value="not/full"`, `id="path-error"`, `value="esde" selected`, `value="` + store.Logo + `" selected`} {
+		for _, want := range []string{`value="My &lt;Brick&gt;"`, `value="not/full"`, `id="path-error"`, `value="esde" selected`, `value="` + store.Logo + `" selected`, `name="manuals" value="1" checked`} {
 			if !strings.Contains(b, want) {
 				t.Errorf("%s lost %s", to, want)
 			}

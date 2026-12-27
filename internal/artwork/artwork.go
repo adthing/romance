@@ -1,4 +1,4 @@
-// Package artwork validates, stores and converts images.
+// Package artwork validates and stores images and manuals, and converts images.
 package artwork
 
 import (
@@ -23,6 +23,9 @@ import (
 // MaxBytes is the largest image accepted.
 const MaxBytes = 25 << 20
 
+// MaxManual is the largest manual accepted.
+const MaxManual = 100 << 20
+
 const maxPixels = 50_000_000
 
 var ErrNotImage = errors.New("not a PNG, JPEG, WebP or GIF image")
@@ -43,6 +46,26 @@ func Check(b []byte) (string, error) {
 		format = "jpg"
 	}
 	return "." + format, nil
+}
+
+// CheckPDF returns an error if b isn't a PDF. Some start with other bytes, which
+// readers accept.
+func CheckPDF(b []byte) error {
+	if len(b) > MaxManual {
+		return errors.New("manual is larger than 100 MB")
+	}
+	if !bytes.Contains(b[:min(len(b), 1024)], []byte("%PDF-")) {
+		return errors.New("not a PDF file")
+	}
+	return nil
+}
+
+// Limit is the largest file accepted for a kind of candidate.
+func Limit(kind string) int64 {
+	if kind == store.Manual {
+		return MaxManual
+	}
+	return MaxBytes
 }
 
 // Measure returns the pixel size and byte size of an image file.
@@ -66,9 +89,14 @@ func ContentID(b []byte) string {
 	return hex.EncodeToString(h[:8])
 }
 
-// Save stores an image for a game and returns its path below artDir.
-func Save(artDir, gameID, candidateID string, b []byte) (string, error) {
-	ext, err := Check(b)
+// Save stores an image or manual for a game and returns its path below artDir.
+func Save(artDir, gameID, kind, candidateID string, b []byte) (string, error) {
+	ext, err := ".pdf", error(nil)
+	if kind == store.Manual {
+		err = CheckPDF(b)
+	} else {
+		ext, err = Check(b)
+	}
 	if err != nil {
 		return "", err
 	}

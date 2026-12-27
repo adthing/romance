@@ -66,7 +66,7 @@ func TestDeleteMissing(t *testing.T) {
 	before := tree(t, s.Cfg.DataDir)
 
 	page := do(h, "GET", at, nil).Body.String()
-	if !strings.Contains(page, a.Path) || strings.Contains(page, b.Path) || !strings.Contains(page, "1 image, in “Mine”") {
+	if !strings.Contains(page, a.Path) || strings.Contains(page, b.Path) || !strings.Contains(page, "1 file, in “Mine”") {
 		t.Error("preview:", page)
 	}
 	form := confirmed(t, page)

@@ -289,7 +289,7 @@ func quickHash(root string, files []store.File) (string, error) {
 
 type artFile struct{ kind, abs string }
 
-// libraryArt lists artwork already stored next to the ROMs.
+// libraryArt lists artwork and manuals already stored next to the ROMs.
 func (l *Library) libraryArt(g *store.Game) []artFile {
 	root := l.Root()
 	dir := filepath.Join(root, filepath.FromSlash(path.Dir(g.Path)))
@@ -318,17 +318,18 @@ func (l *Library) libraryArt(g *store.Game) []artFile {
 				out = append(out, artFile{k.kind, filepath.Join(media, g.Folder, k.dir, filepath.FromSlash(sub), name+ext)})
 			}
 		}
+		out = append(out, artFile{store.Manual, filepath.Join(media, g.Folder, "manuals", filepath.FromSlash(sub), name+".pdf")})
 	}
 	return out
 }
 
-// importArt copies artwork from the library into romance's own folder. It
+// importArt copies artwork and manuals from the library into romance's own folder. It
 // returns the changed game, or nil. owned says g may be modified directly.
 func (l *Library) importArt(g *store.Game, owned bool) (*store.Game, error) {
 	added := false
 	for _, a := range l.libraryArt(g) {
 		fi, err := os.Stat(a.abs)
-		if err != nil || !fi.Mode().IsRegular() || fi.Size() > artwork.MaxBytes {
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > artwork.Limit(a.kind) {
 			continue
 		}
 		origin := fmt.Sprintf("%s|%d|%d", a.abs, fi.Size(), fi.ModTime().Unix())
@@ -343,7 +344,7 @@ func (l *Library) importArt(g *store.Game, owned bool) (*store.Game, error) {
 		if g.Candidate(id) != nil {
 			continue
 		}
-		file, err := artwork.Save(l.st.ArtDir(), g.ID, id, b)
+		file, err := artwork.Save(l.st.ArtDir(), g.ID, a.kind, id, b)
 		if err != nil {
 			return changedOr(g, added), err
 		}

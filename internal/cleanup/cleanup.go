@@ -110,7 +110,7 @@ func Missing(dataDir, root string, st *store.Store) (*Plan, error) {
 				in = append(in, "“"+c.Name+"”")
 			}
 		}
-		note := plural(files, "image", "images")
+		note := plural(files, "file", "files")
 		if len(in) > 0 {
 			note += ", in " + strings.Join(in, ", ")
 		}
@@ -159,7 +159,7 @@ func Cache(dataDir string) (*Plan, error) {
 var owned = []struct{ path, name, note string }{
 	{"config.toml", "Configuration", "Your library folder, address and source keys"},
 	{"games", "Games", "Artwork and description choices, and their history"},
-	{"art", "Artwork", "Found, imported and uploaded images"},
+	{"art", "Artwork and manuals", "Found, imported and uploaded"},
 	{"sets", "Sets", ""},
 	{"collections", "Sets from an earlier version", ""},
 	{"devices", "Devices", "Their cards are left as they are"},

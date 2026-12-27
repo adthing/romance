@@ -44,7 +44,7 @@ UI. `README.md` covers what it does; `init.md` holds the original goals.
 - `internal/store`: data types, JSON files, in-memory index, what a set contains (`rule.go`, `versions.go`)
 - `internal/library`: scanning, multi-disc games, renames, importing existing art, finding
   issues (`check.go`)
-- `internal/artwork`: checking, saving and converting images
+- `internal/artwork`: checking and saving images and PDF manuals, converting images
 - `internal/scrape`: `Scraper` interface, sources, name matching, batches
 - `internal/export`: presets, users' own frontends (`layout.go`), planning (`plan.go`), copying (`apply.go`), card
   identity and manifest (`card.go`)

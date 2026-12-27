@@ -8,12 +8,14 @@ import (
 	"time"
 )
 
-// Kinds of candidate. Meta candidates carry text instead of an image.
+// Kinds of candidate. Meta candidates carry text instead of an image, and
+// manuals are PDFs.
 const (
 	BoxArt     = "boxart"
 	Screenshot = "screenshot"
 	TitleShot  = "title"
 	Logo       = "logo"
+	Manual     = "manual"
 	MetaKind   = "meta"
 )
 
@@ -30,6 +32,8 @@ func KindName(k string) string {
 		return "Title screen"
 	case Logo:
 		return "Logo"
+	case Manual:
+		return "Manual"
 	case MetaKind:
 		return "Description"
 	}
@@ -90,8 +94,9 @@ type Selection struct {
 
 // Lookup remembers that a scraper was asked, including when it found nothing.
 type Lookup struct {
-	At    time.Time `json:"at"`
-	Found bool      `json:"found"`
+	At      time.Time `json:"at"`
+	Found   bool      `json:"found"`
+	Manuals bool      `json:"manuals,omitempty"` // manuals were to be downloaded too
 }
 
 // Issue is something wrong with a game's files. Its kinds are listed in the
@@ -273,6 +278,7 @@ type Device struct {
 	Path    string   `json:"path"`
 	Preset  string   `json:"preset"`
 	ArtKind string   `json:"art_kind"`
+	Manuals bool     `json:"manuals,omitempty"` // copy the chosen manuals too
 	Sets    []string `json:"sets,omitempty"`
 	CardID  string   `json:"card_id,omitempty"`
 }

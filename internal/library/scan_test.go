@@ -218,3 +218,18 @@ func TestLooseGameFiles(t *testing.T) {
 		t.Error(r.Problems)
 	}
 }
+
+func TestImportsManuals(t *testing.T) {
+	lib := t.TempDir()
+	put(t, lib+"/gb/Tetris.gb", "tetris")
+	put(t, lib+"/downloaded_media/gb/manuals/Tetris.pdf", "%PDF-1.4")
+	l, st := open(t, lib)
+	scan(t, l)
+	g := byPath(st)["gb/Tetris.gb"]
+	if g == nil {
+		t.Fatal("no game")
+	}
+	if c := g.Pick(store.Manual); c == nil || c.Source != "library" {
+		t.Fatalf("%+v", g.Candidates)
+	}
+}

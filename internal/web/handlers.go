@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -260,7 +261,7 @@ func (s *Server) bulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if do == "scrape" {
-		if err := s.Scrape.StartBatch(s.Jobs, r.Form["scraper"], ids, r.FormValue("refresh") != ""); err != nil {
+		if err := s.Scrape.StartBatch(s.Jobs, r.Form["scraper"], ids, r.FormValue("refresh") != "", r.FormValue("manuals") != ""); err != nil {
 			back(w, r, to, "", err)
 			return
 		}
@@ -342,7 +343,7 @@ func (s *Server) game(w http.ResponseWriter, r *http.Request) {
 	}
 	var kinds []kindView
 	var none []string // kinds with nothing to choose from
-	for _, k := range append(slices.Clone(store.ArtKinds), store.MetaKind) {
+	for _, k := range append(slices.Clone(store.ArtKinds), store.MetaKind, store.Manual) {
 		v := kindView{Kind: k, Selected: g.Pick(k)}
 		for _, c := range g.Candidates {
 			if c.Kind == k {
@@ -516,7 +517,7 @@ func (s *Server) image(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if c := g.Candidate(r.PathValue("cand")); c == nil || c.Kind == store.MetaKind {
+	if c := g.Candidate(r.PathValue("cand")); c == nil || !slices.Contains(store.ArtKinds, c.Kind) {
 		http.NotFound(w, r)
 		return
 	}
@@ -527,7 +528,7 @@ func (s *Server) image(w http.ResponseWriter, r *http.Request) {
 func (s *Server) selectedArt(w http.ResponseWriter, r *http.Request) {
 	g, ok := s.St.Game(r.PathValue("id"))
 	if ok {
-		if c := g.Pick(r.PathValue("kind")); c != nil && c.Kind != store.MetaKind {
+		if c := g.Pick(r.PathValue("kind")); c != nil && slices.Contains(store.ArtKinds, c.Kind) {
 			w.Header().Set("Cache-Control", "no-cache")
 			s.serveCandidate(w, r, g.ID, c.ID)
 			return
@@ -536,12 +537,34 @@ func (s *Server) selectedArt(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
+// manual shows a PDF in the browser, downloading it first if needed.
+func (s *Server) manual(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.St.Game(r.PathValue("id"))
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if c := g.Candidate(r.PathValue("cand")); c == nil || c.Kind != store.Manual {
+		s.notFound(w, r)
+		return
+	}
+	c, err := s.Scrape.Ensure(r.Context(), g.ID, r.PathValue("cand"))
+	if err != nil {
+		back(w, r, gameURL(g.ID, ""), "", fmt.Errorf("the manual couldn't be opened: %w", err))
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": g.Base() + ".pdf"}))
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	http.ServeFile(w, r, s.Scrape.ArtPath(c))
+}
+
 func gameURL(id, frag string) string { return "/games/" + url.PathEscape(id) + frag }
 
 func (s *Server) selectCandidate(w http.ResponseWriter, r *http.Request) {
 	id, kind, cand := r.PathValue("id"), r.FormValue("kind"), r.FormValue("candidate")
 	err := func() error {
-		if kind != store.MetaKind && !slices.Contains(store.ArtKinds, kind) {
+		if kind != store.MetaKind && kind != store.Manual && !slices.Contains(store.ArtKinds, kind) {
 			return errors.New("unknown artwork type")
 		}
 		if cand != "" {
@@ -620,9 +643,9 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 			err = s.Scrape.Upload(id, kind, h.Filename, b)
 		}
 	} else {
-		err = errors.New("choose an image of up to 25 MB")
+		err = errors.New("choose an image of up to 25 MB, or a PDF of up to 100 MB")
 	}
-	back(w, r, gameURL(id, "#"+kind), "Image added", err)
+	back(w, r, gameURL(id, "#"+kind), store.KindName(kind)+" added", err)
 }
 
 func (s *Server) sets(w http.ResponseWriter, r *http.Request) {
@@ -858,7 +881,7 @@ func failed(r *http.Request) bool {
 	return r.FormValue("error") != "" && (r.Form.Has("name") || r.Form.Has("title"))
 }
 
-var deviceFields = []string{"name", "path", "preset", "art_kind", "set"}
+var deviceFields = []string{"name", "path", "preset", "art_kind", "manuals", "set"}
 
 // typed returns the device to show in the form: d, unless saving just failed.
 func typed(r *http.Request, d *store.Device) *store.Device {
@@ -866,7 +889,7 @@ func typed(r *http.Request, d *store.Device) *store.Device {
 		return d
 	}
 	return &store.Device{Name: r.FormValue("name"), Path: r.FormValue("path"), Preset: r.FormValue("preset"),
-		ArtKind: r.FormValue("art_kind"), Sets: r.Form["set"]}
+		ArtKind: r.FormValue("art_kind"), Manuals: r.FormValue("manuals") != "", Sets: r.Form["set"]}
 }
 
 func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
@@ -891,6 +914,7 @@ func (s *Server) fillDevice(r *http.Request) func(*store.Device) error {
 		if k := r.FormValue("art_kind"); slices.Contains(store.ArtKinds, k) {
 			d.ArtKind = k
 		}
+		d.Manuals = r.FormValue("manuals") != ""
 		d.Sets = slices.Clone(r.Form["set"])
 		return nil
 	}
