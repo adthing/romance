@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -41,9 +42,13 @@ type Server struct {
 	Export *export.Exporter
 	Jobs   *jobs.Manager
 	Quit   func() // stops romance; nil unless it runs as a desktop app
-	Reset  func() // deletes everything in the data folder and starts again
+	// PickFolder shows the system's window for choosing a folder. It returns "" if
+	// the user cancels. nil unless romance runs as a desktop app that has one.
+	PickFolder func(start string) (string, error)
+	Reset      func() // deletes everything in the data folder and starts again
 
-	pages map[string]*template.Template
+	picking sync.Mutex // held while that window is open
+	pages   map[string]*template.Template
 }
 
 func size(n int64) string {
@@ -121,7 +126,7 @@ func (s *Server) load() {
 		"has":    func(l []string, v string) bool { return slices.Contains(l, v) },
 		"date":   func(t time.Time) string { return t.Local().Format("2 Jan 2006 15:04") },
 		"dict":   dict,
-		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "worst": worst, "issuesURL": issuesURL, "exampleCard": config.ExampleCard, "frontendURL": frontendURL,
+		"blocks": blocks, "amount": jobAmount, "needsKeys": needsKeys, "sentence": sentence, "worst": worst, "issuesURL": issuesURL, "exampleCard": config.ExampleCard, "exampleLibrary": config.ExampleLibrary, "frontendURL": frontendURL,
 		"first": func(n int, ops []export.Op) []export.Op { return ops[:min(n, len(ops))] },
 	}
 	s.pages = map[string]*template.Template{}
@@ -246,6 +251,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /activity/{id}/stop", s.stopJob)
 	m.HandleFunc("GET /settings", s.settings)
 	m.HandleFunc("POST /settings", s.saveSettings)
+	m.HandleFunc("GET /settings/library/browse", s.browse)
+	m.HandleFunc("POST /settings/library/pick", s.pickFolder)
+	m.HandleFunc("POST /settings/library", s.saveLibrary)
 	m.HandleFunc("POST /settings/keys/{source}", s.saveKeys)
 	m.HandleFunc("GET /settings/delete/{what}", s.previewDelete)
 	m.HandleFunc("POST /settings/delete/{what}", s.delete)

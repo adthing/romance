@@ -2,9 +2,12 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestSaveKeys(t *testing.T) {
@@ -62,5 +65,65 @@ func TestSaveKeysOddFiles(t *testing.T) {
 	os.WriteFile(f, nil, 0o600)
 	if _, err := SaveKeys(f, "igdb", map[string]string{"client_id": "a\nb"}); err == nil {
 		t.Error("accepted a line break")
+	}
+}
+
+func TestSetLibrary(t *testing.T) {
+	c, err := Load(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	roms := t.TempDir()
+	os.WriteFile(roms+"/file", nil, 0o600)
+	for in, want := range map[string]string{
+		"":                   "enter the folder",
+		"roms":               "full path",
+		roms + "/none":       "no folder",
+		roms + "/file":       "is a file",
+		roms + "/a\nb":       "can't be saved",
+		c.DataDir:            "data folder",
+		c.DataDir + "/../":   "data folder",
+		` "` + roms + `"   `: "",
+		roms + "/":           "",
+	} {
+		got, err := c.CheckLibrary(in)
+		if want == "" && (err != nil || got != filepath.Clean(roms)) || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: %q, %v", in, got, err)
+		}
+	}
+	for _, dir := range []string{`D:\ROMs\new`, `D:\It's "mine"`, "/roms/é <&>"} {
+		if err := c.SetLibrary(dir); err != nil || c.LibraryDir() != dir {
+			t.Fatal(dir, err)
+		}
+		n := &Config{}
+		if _, err := toml.DecodeFile(c.File, n); err != nil || n.Library != dir || n.Listen != c.Listen {
+			t.Errorf("%s: saved %+v, %v", dir, n, err)
+		}
+	}
+	b, _ := os.ReadFile(c.File)
+	if strings.Count(string(b), "#") != strings.Count(template, "#") {
+		t.Error("lost comments")
+	}
+
+	for in, ok := range map[string]bool{
+		"":                            true,
+		"[folders]\nlibrary = \"gb\"": true, // another setting with this name
+		"listen = \"x\"\r\nlibrary = \"/old\"\r\n": true,
+		"library = \"\"\"\n/old\"\"\"\n":           false,
+		"broken = \n":                              false,
+	} {
+		os.WriteFile(c.File, []byte(in), 0o600)
+		c.Library = "/before"
+		err := c.SetLibrary("/new")
+		b, _ := os.ReadFile(c.File)
+		if (err == nil) != ok || !ok && (string(b) != in || c.Library != "/before") {
+			t.Errorf("%q: %v, now %q", in, err, b)
+		}
+	}
+	if c, err = Load(c.DataDir+"/other", roms); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetLibrary("/new"); err == nil || c.LibraryDir() == "/new" {
+		t.Error("changed a folder that -library sets")
 	}
 }

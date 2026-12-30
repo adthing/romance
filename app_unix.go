@@ -60,3 +60,7 @@ func showError(msg string) {
 		}
 	}
 }
+
+// pickFolder would show the system's window for choosing a folder. Without it,
+// romance shows folders on a page.
+var pickFolder func(start string) (string, error)

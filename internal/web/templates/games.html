@@ -1,7 +1,9 @@
 {{define "content"}}
-{{if not .Library}}
-<section class="empty"><h1>Choose your ROM folder</h1>
-<p>Set <code>library</code> in <code>{{.ConfigFile}}</code>, then restart romance.</p></section>
+{{if not .Library.Dir}}
+<h1>Choose your ROM folder</h1>
+<form class="panel" method="post" action="/settings/library">
+{{template "library-field" .Library}}
+<div class="actions"><button class="primary">Use this folder</button> {{template "browse-button" .Library}}</div></form>
 {{else}}
 <div class="with-sidebar">
 <aside class="sidebar">

@@ -157,6 +157,7 @@ func (e *Exporter) plan(d *store.Device) (*card, *Plan, *manifest, error) {
 		return nil, nil, nil, err
 	}
 	h := sha256.New()
+	fmt.Fprintln(h, e.Cfg.LibraryDir())
 	if d.Zip {
 		pl.zipNotes()
 		fmt.Fprintln(h, "zip")

@@ -23,6 +23,17 @@ var saving sync.Mutex
 // comments and everything else. An empty value removes a key. It returns the
 // file's new contents. Errors never include a value.
 func SaveKeys(file, section string, values map[string]string) (*Config, error) {
+	for _, v := range values {
+		if strings.ContainsFunc(v, unicode.IsControl) {
+			return nil, errors.New("a key contains a character that can't be saved; try pasting it again")
+		}
+	}
+	return save(file, section, values)
+}
+
+// save changes values in one section of config.toml. The section "" is the top
+// of the file, before any other.
+func save(file, section string, values map[string]string) (*Config, error) {
 	saving.Lock()
 	defer saving.Unlock()
 	// Keep a symlinked config file a symlink.
@@ -39,9 +50,6 @@ func SaveKeys(file, section string, values map[string]string) (*Config, error) {
 	}
 	text := string(old)
 	for k, v := range values {
-		if strings.ContainsFunc(v, unicode.IsControl) {
-			return nil, errors.New("a key contains a character that can't be saved; try pasting it again")
-		}
 		text = setValue(text, section, k, v)
 	}
 	// Make sure the edit did exactly what was intended, whatever the file
@@ -52,7 +60,11 @@ func SaveKeys(file, section string, values map[string]string) (*Config, error) {
 	}
 	var after Config
 	if _, err := toml.Decode(text, &after); err != nil || !reflect.DeepEqual(after, want) {
-		return nil, fmt.Errorf("config.toml is laid out in a way romance can't edit; change [%s] by hand", section)
+		what := "[" + section + "]"
+		if section == "" {
+			what = "library"
+		}
+		return nil, fmt.Errorf("config.toml is laid out in a way romance can't edit; change %s by hand", what)
 	}
 	if err := store.WriteFile(file, []byte(text)); err != nil {
 		return nil, errors.New("can't write config.toml")
@@ -63,6 +75,8 @@ func SaveKeys(file, section string, values map[string]string) (*Config, error) {
 func apply(c *Config, section string, values map[string]string) error {
 	fields := map[string]*string{}
 	switch section {
+	case "":
+		fields["library"] = &c.Library
 	case "igdb":
 		fields["client_id"], fields["client_secret"] = &c.IGDB.ClientID, &c.IGDB.ClientSecret
 	case "steamgriddb":
@@ -83,13 +97,16 @@ func apply(c *Config, section string, values map[string]string) error {
 
 func setValue(text, section, key, value string) string {
 	q, _ := json.Marshal(value) // also a valid TOML string without control characters
+	if strings.Contains(value, `\`) && !strings.Contains(value, "'") {
+		q = []byte("'" + value + "'") // easier to read for Windows paths
+	}
 	line := key + " = " + string(q)
 	header := regexp.MustCompile(`^\s*\[\s*` + section + `\s*\]\s*(#.*)?$`)
 	entry := regexp.MustCompile(`^\s*` + key + `\s*=`)
 	lines := strings.Split(text, "\n")
 	at := -1
 	for i, l := range lines {
-		if at < 0 {
+		if at < 0 && section != "" {
 			if header.MatchString(l) {
 				at = i
 			}
@@ -102,6 +119,9 @@ func setValue(text, section, key, value string) string {
 			lines[i] = line
 			return strings.Join(lines, "\n")
 		}
+	}
+	if section == "" {
+		return line + "\n" + text
 	}
 	if at < 0 {
 		return strings.TrimRight(text, "\n") + "\n\n[" + section + "]\n" + line + "\n"

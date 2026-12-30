@@ -187,8 +187,8 @@ func (s *Server) games(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "games", "Games", map[string]any{
 		"Filter": f, "Parts": ruleParts(f.Rule), "Choices": s.choices(f.Rule), "Games": gs[(n-1)*pageSize : min(n*pageSize, len(gs))], "Matches": len(gs), "Total": total, "Keep": keep, "Undecided": undecided,
 		"Systems": counts, "Page": n, "Pages": pages, "Prev": f.With("page", fmt.Sprint(n-1)), "Next": f.With("page", fmt.Sprint(n+1)),
-		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Issues": found, "IssueCount": s.issueList(found, false).Count, "Library": s.Cfg.Library,
-		"ConfigFile": s.Cfg.File, "Here": r.URL.RequestURI(), "Views": s.viewCounts(f, found),
+		"Sets": s.St.Sets(), "Scrapers": s.Scrape.Scrapers(), "Issues": found, "IssueCount": s.issueList(found, false).Count, "Library": s.libraryForm(r, "/"),
+		"Here": r.URL.RequestURI(), "Views": s.viewCounts(f, found),
 	})
 }
 
@@ -878,7 +878,7 @@ func wrong(r *http.Request) map[string]string {
 
 // failed reports whether this page follows a form that couldn't be saved.
 func failed(r *http.Request) bool {
-	return r.FormValue("error") != "" && (r.Form.Has("name") || r.Form.Has("title"))
+	return r.FormValue("error") != "" && (r.Form.Has("name") || r.Form.Has("title") || r.Form.Has("library"))
 }
 
 var deviceFields = []string{"name", "zip", "path", "preset", "art_kind", "manuals", "set"}
@@ -1243,6 +1243,34 @@ func (s *Server) saveKeys(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/settings", msg, nil)
 }
 
+// libraryForm is what the form for the ROM folder shows. back is its page.
+func (s *Server) libraryForm(r *http.Request, back string) map[string]any {
+	r.ParseForm()
+	dir := s.Cfg.LibraryDir()
+	form := map[string]any{"Dir": dir, "Typed": dir, "Flag": s.Cfg.LibraryFlag, "Back": back, "Open": r.Form.Has("library"), "Wrong": wrong(r), "Pick": s.canPick(r)}
+	if r.Form.Has("library") {
+		form["Typed"] = r.FormValue("library")
+	}
+	return form
+}
+
+// saveLibrary changes the ROM folder and scans it. What romance knows about games
+// in the old one is kept.
+func (s *Server) saveLibrary(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	dir, err := s.Cfg.CheckLibrary(r.PostFormValue("library"))
+	if err != nil {
+		err = fieldError{"library", err.Error()}
+	} else {
+		err = s.Jobs.Exclusive(func() error { return s.Cfg.SetLibrary(dir) })
+	}
+	if err != nil {
+		back(w, r, again(libraryPage(r), r, err, "library"), "", err)
+		return
+	}
+	back(w, r, "/activity", "ROM folder saved", s.StartScan())
+}
+
 // local reports whether only this computer can connect.
 func (s *Server) local() bool {
 	h, _, _ := net.SplitHostPort(s.Cfg.Listen)
@@ -1270,7 +1298,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			missing++
 		}
 	}
-	s.render(w, r, "settings", "Settings", map[string]any{"Missing": missing, "Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Cfg": s.Cfg, "Themes": s.themes(),
+	s.render(w, r, "settings", "Settings", map[string]any{"Missing": missing, "Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Library": s.libraryForm(r, "/settings"), "Cfg": s.Cfg, "Themes": s.themes(),
 		"Theme": s.St.Settings().Theme, "ThemesDir": s.St.ThemesDir(), "Report": s.Lib.Report()})
 }
 

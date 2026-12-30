@@ -29,7 +29,7 @@ type SteamGridDB struct {
 }
 
 type Config struct {
-	Library       string            `toml:"library"`
+	Library       string            `toml:"library"` // may change while running: use LibraryDir
 	Listen        string            `toml:"listen"`
 	AllowedHosts  []string          `toml:"allowed_hosts"`
 	ESDEMedia     string            `toml:"esde_media"`
@@ -41,6 +41,8 @@ type Config struct {
 	DataDir  string   `toml:"-"`
 	File     string   `toml:"-"`
 	Warnings []string `toml:"-"`
+
+	LibraryFlag bool `toml:"-"` // Library comes from -library, which wins over config.toml
 }
 
 // DefaultListen is the address used unless config.toml or -listen has another.
@@ -49,7 +51,7 @@ const DefaultListen = "127.0.0.1:8080"
 const template = `# romance configuration. Restart romance after editing this file by hand.
 # Keys can also be set on the Settings page.
 
-# Folder holding your ROMs. romance only ever reads it.
+# Folder holding your ROMs. romance only ever reads it. You can also choose it in romance.
 # On Windows, use single quotes: 'D:\ROMs'
 library = ""
 
@@ -144,7 +146,7 @@ func Load(dataDir, library string) (*Config, error) {
 		c.Warnings = append(c.Warnings, "Other users can read config.toml. Run: chmod 600 "+c.File)
 	}
 	if library != "" {
-		c.Library = library
+		c.Library, c.LibraryFlag = library, true
 	}
 	if c.Listen == "" {
 		c.Listen = DefaultListen

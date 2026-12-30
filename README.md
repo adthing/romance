@@ -39,15 +39,15 @@ The Windows app isn't signed, so the first time you may have to
 computer yet.
 
 romance opens in its own window if you have Chrome, Chromium, Edge or Brave, and otherwise in
-a tab of your default browser. On first run, set your ROM folder in the
-[settings file](docs/setup.md#settings-file), then start romance again.
+a tab of your default browser. On first run, choose your ROM folder: type its
+path, or use **Browse** to find it.
 
 To run it on a NAS or another computer, see [Setup](docs/setup.md#on-a-nas-or-server). To
 compile it yourself, see [Development](docs/development.md#build-the-app).
 
 ## First steps
 
-1. **Scan library** reads your ROM folder. NextUI, MinUI and ES-DE folder names all work, and
+1. Choose your ROM folder, and romance scans it. **Scan library** looks for changes later. NextUI, MinUI and ES-DE folder names all work, and
    artwork you already have is kept.
 2. **Scrape** looks for artwork and details. Add keys in **Settings** to use more sources.
 3. In **Sets**, choose the games you want on a device.

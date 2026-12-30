@@ -72,7 +72,7 @@ Set these on `:root`.
 
 **Sets, devices, frontends and issues**
 
-- `.set-row`: a set, device, frontend or issue
+- `.set-row`: a set, device, frontend, issue or folder
 - `.part`: devices and frontends on the Export page
 - `.how`: how a built-in frontend works
 - `.folders`: a frontend's console folders

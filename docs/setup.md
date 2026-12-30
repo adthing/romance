@@ -10,6 +10,8 @@ romance keeps its files in one data folder:
 - Windows: `%LocalAppData%\romance`
 
 On first run it creates `config.toml` there. Restart romance after editing it.
+You can also choose your ROM folder in romance: on the first page, or later in **Settings**. Type
+its path, or use **Browse** to find it. That takes effect at once.
 
 | Setting | What it does |
 | --- | --- |
@@ -26,7 +28,7 @@ Keys for artwork sources are in this file too, but the Settings page is the easi
 
 | Option | What it does |
 | --- | --- |
-| `-library ~/roms` | Use this ROM folder instead of the one in `config.toml` |
+| `-library ~/roms` | Use this ROM folder instead of the one in `config.toml`. You can't change it in Settings then |
 | `-data ~/romance-data` | Keep romance's files somewhere else |
 | `-listen 127.0.0.1:9000` | Use this address instead of the one in `config.toml` |
 | `-server` | Only run the server: no window, **Quit** button or log file |
@@ -40,7 +42,7 @@ with `-server`, then open its address in a browser.
 
 **There is no login.** By default only the computer running romance can connect. To open it
 to your network, set `listen` to `"0.0.0.0:8080"`. Anyone who can reach that address can then
-use romance, so don't open it to the internet. If you reach it by a name, add the name to
+use romance and see the names of folders on its computer, so don't open it to the internet. If you reach it by a name, add the name to
 `allowed_hosts`.
 
 Always use `-server` here, so that nobody else can quit romance.
@@ -51,8 +53,10 @@ If your card is in another computer than the one running romance, export to
 ## Desktop app
 
 - Closing the window leaves romance running. Opening it again brings the window back.
+- On Windows, **Browse** opens the usual window for choosing a folder. Elsewhere, and from
+  another computer, romance lists the folders on a page.
 - **Quit** stops it, and asks first if an export is running.
-- Your ROMs can be on a server: set `library` to the shared folder. Your choices are kept on
+- Your ROMs can be on a server: choose the shared folder. Your choices are kept on
   the computer running romance. Never let two copies use one data folder.
 - The log is `romance.log` in the data folder. With `-server` it only goes to the terminal.
 - The Mac and Windows apps are untested.

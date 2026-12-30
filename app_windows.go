@@ -40,5 +40,5 @@ func showError(msg string) {
 	}
 	title, _ := syscall.UTF16PtrFromString("romance can't start")
 	const iconError = 0x10
-	syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), iconError)
+	user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), iconError)
 }

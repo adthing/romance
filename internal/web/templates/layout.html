@@ -19,7 +19,7 @@
     <a href="/sets" {{if or (eq .Nav "sets") (eq .Nav "set")}}aria-current="page"{{end}}>Sets</a>
     <a href="/export" {{if or (eq .Nav "export") (eq .Nav "device") (eq .Nav "preview") (eq .Nav "frontend") (eq .Nav "builtin")}}aria-current="page"{{end}}>Export</a>
     <a href="/activity" {{if eq .Nav "activity"}}aria-current="page"{{end}}>Activity{{if .Active}} <span class="badge">{{.Active}}</span>{{end}}</a>
-    <a href="/settings" {{if or (eq .Nav "settings") (eq .Nav "delete")}}aria-current="page"{{end}}>Settings</a>
+    <a href="/settings" {{if or (eq .Nav "settings") (eq .Nav "delete") (eq .Nav "browse")}}aria-current="page"{{end}}>Settings</a>
   </nav>
   {{if .App}}<form class="quit" method="post" action="/quit"><button>Quit</button></form>{{end}}{{end}}
 </header>
@@ -50,6 +50,11 @@
 {{end}}</fieldset>{{end}}
 
 {{define "card"}}{{with .Blocks}}<div class="blocks" aria-hidden="true">{{range .}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</div>{{end}}{{end}}
+
+{{define "library-field"}}<input type="hidden" name="back" value="{{.Back}}">
+<label class="field">ROM folder <input name="library" required value="{{.Typed}}" placeholder="{{exampleLibrary}}" spellcheck="false" autocapitalize="off" autocomplete="off"{{with index .Wrong "library"}} aria-invalid="true" aria-describedby="library-error" autofocus{{end}}>{{with index .Wrong "library"}}<span class="field-error" id="library-error" role="alert">{{.}}</span>{{end}}<small>The full path of the folder that holds one folder for each console, on the computer running romance. romance only reads it.</small></label>{{end}}
+
+{{define "browse-button"}}{{if .Pick}}<button formaction="/settings/library/pick" formnovalidate data-busy="Choosing…">Browse</button>{{else}}<button formaction="/settings/library/browse" formmethod="get" formnovalidate>Browse</button>{{end}}{{end}}
 
 {{define "device-fields"}}
 <label class="field">Name <input name="name" required value="{{.Form.Name}}" placeholder="Trimui Brick"{{with index $.Wrong "name"}} aria-invalid="true" aria-describedby="name-error" autofocus{{end}}>{{with index $.Wrong "name"}}<span class="field-error" id="name-error" role="alert">{{.}}</span>{{end}}</label>

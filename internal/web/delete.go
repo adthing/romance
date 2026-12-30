@@ -46,7 +46,7 @@ func (s *Server) previewDelete(w http.ResponseWriter, r *http.Request) {
 		d["Confirm"], d["Button"] = "Delete these files.", "Delete cached files"
 	case "everything":
 		title = "Delete all romance data"
-		d["Help"] = "romance starts again as if it was just installed, and you need to set your library folder in config.toml again. Your ROMs aren't touched, and neither is anything on your cards."
+		d["Help"] = "romance starts again as if it was just installed, and you need to choose your ROM folder again. Your ROMs aren't touched, and neither is anything on your cards."
 		d["Confirm"], d["Button"] = "Delete all of this for good. This can't be undone.", "Delete all romance data"
 		if s.Cfg.Listen != config.DefaultListen {
 			p.Warnings = append(p.Warnings, "romance is at "+s.Cfg.Listen+" now. Unless you set that with -listen, it will be at http://"+config.DefaultListen+" afterwards, and only on the computer it runs on.")

@@ -1,0 +1,14 @@
+{{define "content"}}
+<h1>Choose your ROM folder</h1>
+{{with .Problem}}<p class="notice notice-error" role="alert"><code>{{$.Typed}}</code><br>{{sentence .}}</p>{{end}}
+{{if .Dir}}<form class="panel" method="post" action="/settings/library">
+<input type="hidden" name="back" value="{{.Back}}"><input type="hidden" name="library" value="{{.Dir}}">
+<p class="path">{{.Dir}}</p>
+<p class="muted">{{if .Consoles}}romance recognises {{plural .Consoles "console folder" "console folders"}} here.{{else if .Inside}}This looks like the folder for {{.Inside}} only. Go up one folder to use all your consoles.{{else}}romance doesn't recognise any console folders here, such as <code>gb</code> or <code>Game Boy (GB)</code>.{{end}}</p>
+<div class="actions"><button class="primary">Use this folder</button> <a class="button" href="{{.Back}}">Cancel</a></div></form>
+<p class="actions">{{with .Up}}<a class="button" href="/settings/library/browse?back={{$.Back}}&amp;library={{.}}">Up one folder</a> {{end}}<a class="button" href="/settings/library/browse?back={{.Back}}">All drives</a></p>
+{{else}}<p class="muted">Open the folder that holds one folder for each console. These are on the computer running romance.</p>{{end}}
+{{if .Folders}}<ul class="set-list">{{range .Folders}}<li><a class="panel set-row" href="/settings/library/browse?back={{$.Back}}&amp;library={{.Path}}"><span class="set-name">{{.Name}}</span>{{with .System}} <span class="muted">{{.}}</span>{{end}}</a></li>
+{{end}}</ul>{{else}}<p class="muted">There are no folders in here.</p>{{end}}
+{{if not .Dir}}<p><a class="button" href="{{.Back}}">Cancel</a></p>{{end}}
+{{end}}

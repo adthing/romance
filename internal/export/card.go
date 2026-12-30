@@ -251,7 +251,7 @@ func checkPath(cfg *config.Config, p string) error {
 	if config.Overlaps(p, cfg.DataDir) {
 		return errors.New("the path must be outside romance's data folder")
 	}
-	if cfg.Library != "" && config.Overlaps(p, cfg.Library) {
+	if lib := cfg.LibraryDir(); lib != "" && config.Overlaps(p, lib) {
 		return errors.New("the path must be outside your ROM library")
 	}
 	return nil

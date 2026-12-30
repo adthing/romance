@@ -112,6 +112,7 @@ func run(data, lib, addr, socket string, app, reset bool) error {
 	}
 	quit := make(chan struct{}, 1)
 	if app {
+		s.PickFolder = pickFolder
 		s.Quit = func() {
 			select {
 			case quit <- struct{}{}:
@@ -135,7 +136,7 @@ func run(data, lib, addr, socket string, app, reset bool) error {
 		reload = c
 	}
 	log.Printf("romance is at http://%s (settings: %s)", cfg.Listen, cfg.File)
-	if cfg.Library != "" {
+	if cfg.LibraryDir() != "" {
 		if err := s.StartScan(); err != nil {
 			log.Print(err)
 		}

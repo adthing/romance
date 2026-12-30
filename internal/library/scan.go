@@ -53,7 +53,7 @@ func (l *Library) Report() Report {
 }
 
 // Root is the folder that holds the system folders.
-func (l *Library) Root() string { return ROMRoot(l.cfg.Library) }
+func (l *Library) Root() string { return ROMRoot(l.cfg.LibraryDir()) }
 
 // ROMRoot finds the ROM folder inside a library or card.
 func ROMRoot(dir string) string {
@@ -81,8 +81,8 @@ func reason(err error) string {
 // Scan brings the store up to date with the folder.
 func (l *Library) Scan(ctx context.Context, progress func(done, total int, current string)) (Report, error) {
 	r := Report{At: time.Now()}
-	if l.cfg.Library == "" {
-		return r, errors.New("no library folder is set in config.toml")
+	if l.cfg.LibraryDir() == "" {
+		return r, errors.New("no ROM folder is set. Choose one in Settings")
 	}
 	root := l.Root()
 	tops, err := os.ReadDir(root)
@@ -301,7 +301,7 @@ func (l *Library) libraryArt(g *store.Game) []artFile {
 	media := l.cfg.ESDEMedia
 	if media == "" {
 		for _, p := range []string{"downloaded_media", "ES-DE/downloaded_media"} {
-			p = filepath.Join(l.cfg.Library, filepath.FromSlash(p))
+			p = filepath.Join(l.cfg.LibraryDir(), filepath.FromSlash(p))
 			if fi, err := os.Stat(p); err == nil && fi.IsDir() {
 				media = p
 				break

@@ -2,8 +2,13 @@
 <h1>Settings</h1>
 {{range .Cfg.Warnings}}<p class="notice notice-warn">{{.}}</p>{{end}}
 <section class="panel"><h2>Library</h2>
-<p>{{if .Cfg.Library}}<code>{{.Cfg.Library}}</code>{{else}}Not set{{end}}</p>
-<p class="muted">Change this in <code>{{.Cfg.File}}</code>, then restart romance.</p></section>
+{{with .Library}}<p>{{if .Dir}}<code>{{.Dir}}</code>{{else}}Not set{{end}}</p>
+{{if .Flag}}<p class="muted">This was set with <code>-library</code> when romance started. Start it without <code>-library</code> to choose a folder here.</p>
+{{else}}<details {{if or .Open (not .Dir)}}open{{end}}><summary>{{if .Dir}}Change folder{{else}}Choose folder{{end}}</summary>
+<form method="post" action="/settings/library">
+{{template "library-field" .}}
+{{if .Dir}}<p class="muted">romance keeps your artwork and choices for games that aren't in the new folder, and lists them as missing.</p>
+{{end}}<div class="actions"><button>Use this folder</button> {{template "browse-button" .}}</div></form></details>{{end}}{{end}}</section>
 <section class="panel"><h2>Sources</h2>
 {{with .KeysProblem}}<p class="notice notice-error">Keys can't be changed: {{.}}</p>{{end}}
 {{if not .Local}}<p class="notice notice-warn">romance is open to your network without a login or encryption. Anyone who can reach it can use or replace your keys, but this page never shows them.</p>{{end}}
