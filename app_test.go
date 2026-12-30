@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"romance/internal/config"
+	"romance/internal/jobs"
 	"romance/internal/web"
 )
 
@@ -48,4 +52,38 @@ func TestListenTaken(t *testing.T) {
 			t.Errorf("%v, want %q", err, x.want)
 		}
 	}
+}
+
+// Until its jobs end, a stopping romance must keep its address: without it, a
+// second one could start on the same data folder.
+func TestShutdownKeepsAddress(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.NotFoundHandler()}
+	go srv.Serve(ln)
+	j := jobs.New()
+	stopping, finish := make(chan bool), make(chan bool)
+	j.Start("export", "Export", func(ctx context.Context, _ jobs.Handle) error {
+		<-ctx.Done()
+		close(stopping)
+		<-finish
+		return ctx.Err()
+	})
+	done := make(chan bool)
+	go func() { shutdown(srv, j); close(done) }()
+	<-stopping
+	time.Sleep(50 * time.Millisecond)
+	if l, err := net.Listen("tcp", ln.Addr().String()); err == nil {
+		l.Close()
+		t.Error("the address was free while a job was still running")
+	}
+	close(finish)
+	<-done
+	l, err := net.Listen("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal("the address is still taken: ", err)
+	}
+	l.Close()
 }

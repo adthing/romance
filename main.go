@@ -165,11 +165,17 @@ func run(data, lib, addr, socket string, app, reset bool) error {
 	}
 	stop() // a second Ctrl-C quits at once
 	log.Print("stopping")
-	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	shutdown(srv, j)
+	return result
+}
+
+// shutdown stops the jobs, then the server. The server goes last because its
+// address is what keeps a second romance from using the same data folder.
+func shutdown(srv *http.Server, j *jobs.Manager) {
+	j.Shutdown()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if srv.Shutdown(sctx) != nil {
+	if srv.Shutdown(ctx) != nil {
 		srv.Close() // ends searches that are still going
 	}
-	j.Shutdown()
-	return result
 }
