@@ -1,5 +1,5 @@
 # The release that make tag publishes. Change it, then run make tag.
-TAG := v0.1.0
+TAG := v0.2.0
 
 # Extra flags for `make run`, e.g. make run ARGS="-listen 127.0.0.1:9000"
 # To try the window: make run ARGS="-server=false"
