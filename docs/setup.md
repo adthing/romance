@@ -9,6 +9,8 @@ romance keeps its files in one data folder:
 - Linux and macOS: `~/.local/share/romance`, or `romance` inside `$XDG_DATA_HOME` if you set it
 - Windows: `%LocalAppData%\romance`
 
+**Settings** shows where it is. In the desktop app, **Open folder** there opens it.
+
 On first run it creates `config.toml` there. Restart romance after editing it.
 You can also choose your ROM folder in romance: on the first page, or later in **Settings**. Type
 its path, or use **Browse** to find it. That takes effect at once.

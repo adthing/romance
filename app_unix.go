@@ -40,6 +40,18 @@ func tabCommand(url string) []string {
 	return []string{"xdg-open", url}
 }
 
+// openFolder shows dir in the system's file manager.
+func openFolder(dir string) error {
+	c := tabCommand(dir) // opens folders too
+	cmd := exec.Command(c[0], c[1:]...)
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
+}
+
 // detach keeps Ctrl-C in romance's terminal from closing the user's browser.
 func detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} }
 

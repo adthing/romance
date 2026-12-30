@@ -179,3 +179,47 @@ func TestPickFolder(t *testing.T) {
 		t.Error("another website can open a window:", w.Code)
 	}
 }
+
+func TestOpenDataFolder(t *testing.T) {
+	s, h := newServer(t)
+	send := func(method, at, addr string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, at, nil)
+		r.Host, r.RemoteAddr = "localhost:8080", addr
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	const here, away, at, button = "127.0.0.1:5000", "192.168.1.9:5000", "/settings/folder", "Open folder"
+	page := func(addr string) string { return send("GET", "/settings", addr).Body.String() }
+	refused := func(what string, w *httptest.ResponseRecorder) {
+		t.Helper()
+		if u, err := url.Parse(w.Header().Get("Location")); w.Code != 303 || err != nil || !strings.Contains(u.Query().Get("error"), s.Cfg.DataDir) {
+			t.Errorf("%s: %d %s", what, w.Code, w.Header().Get("Location"))
+		}
+	}
+	if b := page(here); strings.Contains(b, button) || !strings.Contains(b, "Data folder") {
+		t.Error("without a window:", b)
+	}
+	refused("without a window", send("POST", at, here))
+
+	opened, fail := "", error(nil)
+	s.OpenFolder = func(dir string) error { opened = dir; return fail }
+	if strings.Contains(page(away), button) {
+		t.Error("offers to open a folder on another computer")
+	}
+	refused("from another computer", send("POST", at, away))
+	if w := do(h, "POST", at, nil, "Origin", "http://evil.example", "Sec-Fetch-Site", "cross-site"); w.Code != 403 {
+		t.Error("another website can open a folder:", w.Code)
+	}
+	if opened != "" {
+		t.Error("opened", opened)
+	}
+	if !strings.Contains(page(here), button) {
+		t.Error("no button")
+	}
+	if w := send("POST", at, here); w.Code != 204 || opened != s.Cfg.DataDir {
+		t.Error("open:", w.Code, opened)
+	}
+	fail = errors.New("x")
+	refused("failed", send("POST", at, here))
+}

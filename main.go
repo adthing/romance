@@ -113,6 +113,7 @@ func run(data, lib, addr, socket string, app, reset bool) error {
 	quit := make(chan struct{}, 1)
 	if app {
 		s.PickFolder = pickFolder
+		s.OpenFolder = openFolder
 		s.Quit = func() {
 			select {
 			case quit <- struct{}{}:

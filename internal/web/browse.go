@@ -27,11 +27,33 @@ func libraryPage(r *http.Request) string {
 	return "/settings"
 }
 
-// canPick reports whether the system's window for choosing a folder would open
-// in front of the user, rather than on another computer.
-func (s *Server) canPick(r *http.Request) bool {
+// sameComputer reports whether a window that romance opens would appear in front
+// of the user, rather than on another computer.
+func sameComputer(r *http.Request) bool {
 	a, err := netip.ParseAddrPort(r.RemoteAddr)
-	return s.PickFolder != nil && err == nil && a.Addr().Unmap().IsLoopback()
+	return err == nil && a.Addr().Unmap().IsLoopback()
+}
+
+// canPick reports whether the user can use the system's window for choosing a folder.
+func (s *Server) canPick(r *http.Request) bool { return s.PickFolder != nil && sameComputer(r) }
+
+// canOpen reports whether the user can open folders in the system's file manager.
+func (s *Server) canOpen(r *http.Request) bool { return s.OpenFolder != nil && sameComputer(r) }
+
+// openDataFolder shows the data folder in the system's file manager. The page
+// stays as it is unless that fails.
+func (s *Server) openDataFolder(w http.ResponseWriter, r *http.Request) {
+	dir := s.Cfg.DataDir
+	if !s.canOpen(r) {
+		back(w, r, "/settings", "", errors.New("romance can only open its folder in the desktop app, on the computer running it. The folder is "+dir))
+		return
+	}
+	if err := s.OpenFolder(dir); err != nil {
+		log.Print("can't open the data folder: ", err)
+		back(w, r, "/settings", "", errors.New("the folder couldn't be opened. Open it yourself: "+dir))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // pickFolder shows the system's window for choosing a folder, waits for it, then

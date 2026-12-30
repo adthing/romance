@@ -1298,7 +1298,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			missing++
 		}
 	}
-	s.render(w, r, "settings", "Settings", map[string]any{"Missing": missing, "Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Library": s.libraryForm(r, "/settings"), "Cfg": s.Cfg, "Themes": s.themes(),
+	s.render(w, r, "settings", "Settings", map[string]any{"Missing": missing, "Sources": sources, "Open": r.URL.Query().Get("source"), "KeysProblem": problem, "Local": s.local(), "Library": s.libraryForm(r, "/settings"), "CanOpen": s.canOpen(r), "Cfg": s.Cfg, "Themes": s.themes(),
 		"Theme": s.St.Settings().Theme, "ThemesDir": s.St.ThemesDir(), "Report": s.Lib.Report()})
 }
 

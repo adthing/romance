@@ -24,6 +24,11 @@
 <label class="field">Style <select name="theme"><option value="">GameCube</option>{{range .Themes}}<option value="{{.File}}" {{if eq .File $.Theme}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <p class="muted">GameCube, PS1, PS2, Xbox and Wii are built in. Put your own <code>.css</code> files in <code>{{.ThemesDir}}</code>; a file called <code>ps1.css</code>, <code>ps2.css</code>, <code>xbox.css</code> or <code>wii.css</code> replaces that built-in style. <code>docs/themes.md</code> lists the variables and class names you can use.</p>
 <button>Save</button></form>
+<section class="panel"><h2>Data folder</h2>
+<p><code>{{.Cfg.DataDir}}</code></p>
+<p class="muted">romance keeps your settings, choices and artwork here.</p>
+{{if .CanOpen}}<form method="post" action="/settings/folder"><button>Open folder</button></form>
+{{end}}</section>
 <section class="panel"><h2>Delete data</h2>
 <p class="muted">You see what would be deleted before you confirm. Your ROMs and cards are never touched.</p>
 <ul class="rows">

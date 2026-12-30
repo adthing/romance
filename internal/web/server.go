@@ -45,6 +45,9 @@ type Server struct {
 	// PickFolder shows the system's window for choosing a folder. It returns "" if
 	// the user cancels. nil unless romance runs as a desktop app that has one.
 	PickFolder func(start string) (string, error)
+	// OpenFolder shows a folder in the system's file manager. nil unless romance
+	// runs as a desktop app.
+	OpenFolder func(dir string) error
 	Reset      func() // deletes everything in the data folder and starts again
 
 	picking sync.Mutex // held while that window is open
@@ -253,6 +256,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /settings", s.saveSettings)
 	m.HandleFunc("GET /settings/library/browse", s.browse)
 	m.HandleFunc("POST /settings/library/pick", s.pickFolder)
+	m.HandleFunc("POST /settings/folder", s.openDataFolder)
 	m.HandleFunc("POST /settings/library", s.saveLibrary)
 	m.HandleFunc("POST /settings/keys/{source}", s.saveKeys)
 	m.HandleFunc("GET /settings/delete/{what}", s.previewDelete)
