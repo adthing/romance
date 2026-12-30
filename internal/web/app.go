@@ -6,8 +6,6 @@ import (
 	"io"
 	"net/http"
 	"time"
-
-	"romance/internal/jobs"
 )
 
 // AppID identifies the romance using a data folder, without naming the folder.
@@ -24,12 +22,7 @@ func (s *Server) appID(w http.ResponseWriter, r *http.Request) {
 
 // quit stops romance, but asks first if that would interrupt something.
 func (s *Server) quit(w http.ResponseWriter, r *http.Request) {
-	var active []jobs.Status
-	for _, j := range s.Jobs.List() {
-		if j.Active() {
-			active = append(active, j)
-		}
-	}
+	active := s.Jobs.Active()
 	if len(active) > 0 && r.FormValue("anyway") == "" {
 		s.render(w, r, "quit", "Quit", active)
 		return

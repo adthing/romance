@@ -36,7 +36,8 @@ UI. `README.md` introduces it to users, and `docs` has the details.
 
 - `main.go`: flags, startup, shutdown
 - `app.go`, `app_unix.go`, `app_windows.go`: the desktop app: its window, a second
-  launch, error dialogs. `pick_windows.go`: Windows' own folder window. `packaging` holds what the Mac and Linux apps need
+  launch, error dialogs. `pick_windows.go`: Windows' own folder window. `tray_windows.go`: the icon beside
+  the clock, drawn from `icon.svg` into `packaging/romance.ico`. `packaging` also holds what the Mac and Linux apps need
 - `reload.go`: the socket behind `make reload`
 - `.github/workflows`: `ci.yml` tests and packages; `release.yml` runs it for a `v*` tag, then
   publishes. How to release is in `docs/development.md`

@@ -56,8 +56,7 @@ func openFolder(dir string) error {
 func detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} }
 
 // showError shows a dialog, if there is a way to.
-func showError(msg string) {
-	const title = "romance can't start"
+func showError(title, msg string) {
 	cmds := [][]string{
 		{"zenity", "--error", "--no-markup", "--title=" + title, "--text=" + msg},
 		{"kdialog", "--title", title, "--error", msg},
@@ -76,3 +75,11 @@ func showError(msg string) {
 // pickFolder would show the system's window for choosing a folder. Without it,
 // romance shows folders on a page.
 var pickFolder func(start string) (string, error)
+
+// tray would be an icon beside the clock. Only Windows has one so far.
+type tray struct{}
+
+func startTray(open, quit func(), active func() []string) (*tray, error) { return nil, nil }
+
+func (*tray) showStopping() {}
+func (*tray) remove()       {}

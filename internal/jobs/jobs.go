@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sync"
 	"time"
 )
@@ -170,6 +171,19 @@ func (m *Manager) List() []Status {
 		out[i] = m.snapshot(j)
 	}
 	return out
+}
+
+// Active lists the jobs that are still running.
+func (m *Manager) Active() []Status {
+	return slices.DeleteFunc(m.List(), func(s Status) bool { return !s.Active() })
+}
+
+// ActiveTitles names the jobs that quitting would stop.
+func (m *Manager) ActiveTitles() (titles []string) {
+	for _, s := range m.Active() {
+		titles = append(titles, s.Title)
+	}
+	return titles
 }
 
 func (m *Manager) Get(id string) (Status, bool) {

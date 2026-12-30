@@ -50,12 +50,15 @@ func openFolder(dir string) error {
 // detach has nothing to do: on Windows a browser outlives the program that started it.
 func detach(*exec.Cmd) {}
 
-func showError(msg string) {
+func showError(heading, msg string) {
 	text, err := syscall.UTF16PtrFromString(msg)
 	if err != nil {
 		return
 	}
-	title, _ := syscall.UTF16PtrFromString("romance can't start")
+	title, err := syscall.UTF16PtrFromString(heading)
+	if err != nil {
+		return
+	}
 	const iconError = 0x10
 	user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), iconError)
 }

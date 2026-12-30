@@ -33,7 +33,7 @@ Keys for artwork sources are in this file too, but the Settings page is the easi
 | `-library ~/roms` | Use this ROM folder instead of the one in `config.toml`. You can't change it in Settings then |
 | `-data ~/romance-data` | Keep romance's files somewhere else |
 | `-listen 127.0.0.1:9000` | Use this address instead of the one in `config.toml` |
-| `-server` | Only run the server: no window, **Quit** button or log file |
+| `-server` | Only run the server: no window, tray icon, **Quit** button or log file |
 | `-version` | Print the version, then exit |
 
 ## On a NAS or server
@@ -55,9 +55,12 @@ If your card is in another computer than the one running romance, export to
 ## Desktop app
 
 - Closing the window leaves romance running. Opening it again brings the window back.
+- On Windows, romance has an icon beside the clock while it runs. Click it to open a window, or
+  right-click it to quit. If you don't see it, look behind the **^** arrow. You can drag it out.
 - On Windows, **Browse** opens the usual window for choosing a folder. Elsewhere, and from
   another computer, romance lists the folders on a page.
-- **Quit** stops it, and asks first if an export is running.
+- **Quit** stops it, and asks first if an export is running. Any romance window
+  still open then stops working.
 - Your ROMs can be on a server: choose the shared folder. Your choices are kept on
   the computer running romance. Never let two copies use one data folder.
 - The log is `romance.log` in the data folder. With `-server` it only goes to the terminal.

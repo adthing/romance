@@ -31,7 +31,7 @@ func main() {
 	addr := flag.String("listen", "", "address to listen on (overrides config.toml)")
 	socket := flag.String("socket", "", "Unix socket that accepts reload requests (for development)")
 	reload := flag.Bool("reload", false, "restart the romance listening on -socket, then exit")
-	server := flag.Bool("server", false, "only run the server: no window, Quit button or log file")
+	server := flag.Bool("server", false, "only run the server: no window, tray icon, Quit button or log file")
 	showVersion := flag.Bool("version", false, "print the version, then exit")
 	flag.Parse()
 	if *showVersion {
@@ -59,7 +59,7 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "romance:", err)
 		if !*server && !*reload {
-			showError(err.Error())
+			showError("romance can't start", err.Error())
 		}
 		os.Exit(1)
 	}
@@ -143,10 +143,20 @@ func run(data, lib, addr, socket string, app, reset bool) error {
 		}
 	}
 	s.Scrape.Resume(j)
-	if app && os.Getenv(reloadedEnv) == "" { // after a reload the window is still there
-		if err := openWindow(appURL(ln.Addr().String())); err != nil {
-			log.Print(err)
-			go showError(err.Error())
+	var icon *tray
+	if app {
+		show := func() {
+			if err := openWindow(appURL(ln.Addr().String())); err != nil {
+				log.Print(err)
+				showError("romance can't open its window", err.Error())
+			}
+		}
+		if icon, err = startTray(show, s.Quit, j.ActiveTitles); err != nil {
+			log.Print("can't show the tray icon: ", err)
+		}
+		defer icon.remove()
+		if os.Getenv(reloadedEnv) == "" { // after a reload the window is still there
+			go show()
 		}
 	}
 
@@ -165,6 +175,7 @@ func run(data, lib, addr, socket string, app, reset bool) error {
 	}
 	stop() // a second Ctrl-C quits at once
 	log.Print("stopping")
+	icon.showStopping()
 	shutdown(srv, j)
 	return result
 }

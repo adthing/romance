@@ -167,11 +167,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name, title stri
 	if wrong(r) != nil {
 		p.Error = "" // the form shows it
 	}
-	for _, j := range s.Jobs.List() {
-		if j.Active() {
-			p.Active++
-		}
-	}
+	p.Active = len(s.Jobs.Active())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if err := s.pages[name].ExecuteTemplate(w, "layout", p); err != nil {
